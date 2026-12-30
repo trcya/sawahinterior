@@ -1,0 +1,1820 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  CATEGORY_CARDS,
+  PRODUCTS,
+  formatRupiah,
+  matchesProductQuery,
+  type CategoryInfo,
+  type CategorySlug,
+  type Product,
+} from "@/data/products";
+import { supabase } from "@/lib/supabase";
+import { ImageCropModal } from "./ImageCropModal";
+import { InvoiceBuilder } from "./InvoiceBuilder";
+import { useLang } from "./LanguageProvider";
+import { LangToggle } from "./LangToggle";
+import { ThemeToggle } from "./ThemeToggle";
+
+type Tab = "overview" | "products" | "categories" | "inquiries" | "invoice";
+type InquiryStatus = "pending" | "quoted" | "completed";
+
+interface Inquiry {
+  id: string;
+  customer: string;
+  phone: string;
+  product: string;
+  size: string;
+  qty: number;
+  note: string;
+  date: string;
+  status: InquiryStatus;
+}
+
+const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
+const STORAGE_KEY_INQUIRIES = "sawah-admin-inquiries";
+const STORAGE_KEY_CATEGORIES = "sawah-admin-categories";
+
+interface CategoryFormState {
+  key: string;
+  roman: string;
+  label: string;
+  subtitle: string;
+  description: string;
+  subcategoriesText: string;
+  image: string;
+  posX: number;
+  posY: number;
+}
+
+const EMPTY_CAT_FORM: CategoryFormState = {
+  key: "",
+  roman: "V",
+  label: "",
+  subtitle: "",
+  description: "",
+  subcategoriesText: "",
+  image: "/images/decor.jpg",
+  posX: 50,
+  posY: 50,
+};
+
+function parsePos(pos?: string): { x: number; y: number } {
+  if (!pos) return { x: 50, y: 50 };
+  const matches = pos.match(/(\d+(?:\.\d+)?)%/g);
+  if (!matches || matches.length < 2) return { x: 50, y: 50 };
+  return {
+    x: Math.min(100, Math.max(0, Math.round(parseFloat(matches[0])))),
+    y: Math.min(100, Math.max(0, Math.round(parseFloat(matches[1])))),
+  };
+}
+
+const INITIAL_INQUIRIES: Inquiry[] = [
+  {
+    id: "INQ-104",
+    customer: "Ayu Lestari (Villa Uma)",
+    phone: "6281234561122",
+    product: "Lampu Gantung Sawah",
+    size: "Large",
+    qty: 6,
+    note: "Custom synthetic rattan for outdoor dining area",
+    date: "2026-12-23",
+    status: "pending",
+  },
+  {
+    id: "INQ-103",
+    customer: "Made Pratama",
+    phone: "6281337890044",
+    product: "Meja Makan Lembah",
+    size: "Large",
+    qty: 1,
+    note: "Natural matte finish, delivery to Canggu",
+    date: "2026-12-22",
+    status: "quoted",
+  },
+  {
+    id: "INQ-102",
+    customer: "Nadia Wijaya",
+    phone: "6281799234411",
+    product: "Kursi Santai Padi",
+    size: "Medium",
+    qty: 4,
+    note: "Cream linen cushion for cafe corner",
+    date: "2026-12-20",
+    status: "completed",
+  },
+  {
+    id: "INQ-101",
+    customer: "Tomás Herrera",
+    phone: "6281236281209",
+    product: "Sofa Linen Kapas",
+    size: "Large",
+    qty: 2,
+    note: "For Ubud boutique guesthouse lobby",
+    date: "2026-12-19",
+    status: "quoted",
+  },
+];
+
+const STATUS_CYCLE: Record<InquiryStatus, InquiryStatus> = {
+  pending: "quoted",
+  quoted: "completed",
+  completed: "pending",
+};
+
+interface DbProductRow {
+  id: string;
+  title: string;
+  category: CategorySlug;
+  subcategory: string;
+  subcategory_label: string;
+  category_label: string;
+  short_material: string;
+  material: string;
+  materials: string[];
+  price: string;
+  dimensi: string;
+  lead_time: string;
+  note: string | null;
+  description: string;
+  image: string;
+  gallery: string[];
+  alt: string;
+  sizes: Product["sizes"];
+}
+
+function rowToProduct(row: DbProductRow): Product {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    subcategory: row.subcategory,
+    subcategoryLabel: row.subcategory_label,
+    categoryLabel: row.category_label,
+    shortMaterial: row.short_material,
+    material: row.material,
+    materials: row.materials || [],
+    price: row.price,
+    dimensi: row.dimensi,
+    leadTime: row.lead_time,
+    note: row.note || undefined,
+    desc: row.description,
+    image: row.image,
+    gallery: row.gallery || [row.image],
+    alt: row.alt,
+    sizes: row.sizes || [],
+  };
+}
+
+function productToRow(p: Product): DbProductRow {
+  return {
+    id: p.id,
+    title: p.title,
+    category: p.category,
+    subcategory: p.subcategory,
+    subcategory_label: p.subcategoryLabel,
+    category_label: p.categoryLabel,
+    short_material: p.shortMaterial,
+    material: p.material,
+    materials: p.materials,
+    price: p.price,
+    dimensi: p.dimensi,
+    lead_time: p.leadTime,
+    note: p.note ?? null,
+    description: p.desc,
+    image: p.image,
+    gallery: p.gallery,
+    alt: p.alt,
+    sizes: p.sizes,
+  };
+}
+
+interface ProductFormState {
+  id: string;
+  title: string;
+  category: CategorySlug;
+  subcategory: string;
+  shortMaterial: string;
+  priceSmall: string;
+  priceMedium: string;
+  priceLarge: string;
+  leadTime: string;
+  desc: string;
+  image: string;
+  gallery: string[];
+}
+
+const EMPTY_FORM: ProductFormState = {
+  id: "",
+  title: "",
+  category: "lampu",
+  subcategory: "lampu-gantung",
+  shortMaterial: "Rotan & Benang",
+  priceSmall: "850000",
+  priceMedium: "1100000",
+  priceLarge: "1450000",
+  leadTime: "Pre-Order: 2–4 Minggu",
+  desc: "",
+  image: "/images/lamp-pendant.jpg",
+  gallery: ["/images/lamp-pendant.jpg"],
+};
+
+const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
+const STORAGE_BUCKET = "product-images";
+
+/** Convert any image file (PNG/JPG/etc.) to WebP using native Canvas API */
+async function convertToWebP(file: File, quality = 0.85): Promise<Blob> {
+  if (file.type === "image/webp") return file;
+  const img = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Gagal membaca gambar"));
+      img.src = objectUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas tidak didukung browser ini");
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/webp", quality)
+    );
+    if (!blob) throw new Error("Gagal mengonversi ke WebP");
+    return blob;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function AdminDashboard() {
+  const { lang } = useLang();
+  const isEn = lang === "en";
+
+  const [tab, setTab] = useState<Tab>("overview");
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [categories, setCategories] = useState<CategoryInfo[]>(CATEGORY_CARDS);
+  const [inquiries, setInquiries] = useState<Inquiry[]>(INITIAL_INQUIRIES);
+  const [dbMode, setDbMode] = useState<"loading" | "supabase" | "local">("loading");
+  const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState<string>("semua");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
+  const [catForm, setCatForm] = useState<CategoryFormState>(EMPTY_CAT_FORM);
+  const [catUploadStatus, setCatUploadStatus] = useState("");
+  const [catUploadError, setCatUploadError] = useState("");
+  const [catUploading, setCatUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [newImgUrl, setNewImgUrl] = useState("");
+  const [toast, setToast] = useState("");
+  const [cropState, setCropState] = useState<{
+    open: boolean;
+    src: string;
+    target: "category" | "product";
+  }>({ open: false, src: "", target: "category" });
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const catDialogRef = useRef<HTMLDialogElement>(null);
+
+  const openCropper = (src: string, target: "category" | "product") => {
+    setCropState({ open: true, src, target });
+  };
+
+  const handleCropApply = async (blob: Blob, dataUrl: string) => {
+    const target = cropState.target;
+    setCropState((prev) => ({ ...prev, open: false }));
+    const kb = Math.round(blob.size / 1024);
+
+    let finalUrl = dataUrl;
+    if (supabase) {
+      const fileName = `${target}-${Date.now()}.webp`;
+      const { error: upErr } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(fileName, blob, {
+          contentType: "image/webp",
+          upsert: false,
+        });
+      if (!upErr) {
+        finalUrl = supabase.storage
+          .from(STORAGE_BUCKET)
+          .getPublicUrl(fileName).data.publicUrl;
+      }
+    }
+
+    if (target === "category") {
+      setCatForm((prev) => ({ ...prev, image: finalUrl, posX: 50, posY: 50 }));
+      setCatUploadStatus(
+        isEn
+          ? `Cropped & saved as WebP (${kb} KB).`
+          : `Berhasil dipotong & diubah ke WebP (${kb} KB).`
+      );
+    } else {
+      addGalleryImage(finalUrl);
+      setUploadStatus(
+        isEn
+          ? `Cropped & added as WebP (${kb} KB).`
+          : `Berhasil dipotong & ditambahkan ke galeri (${kb} KB).`
+      );
+    }
+  };
+
+  const openNewCategory = () => {
+    setEditingCatKey(null);
+    setCatForm({
+      ...EMPTY_CAT_FORM,
+      roman: String(categories.length + 1),
+    });
+    setCatUploadError("");
+    setCatUploadStatus("");
+    catDialogRef.current?.showModal();
+  };
+
+  const openEditCategory = (cat: CategoryInfo) => {
+    const pos = parsePos(cat.imagePosition);
+    setEditingCatKey(cat.key);
+    setCatForm({
+      key: cat.key,
+      roman: cat.roman,
+      label: cat.label,
+      subtitle: cat.subtitle,
+      description: cat.description,
+      subcategoriesText: cat.subcategories
+        .filter((s) => s.key !== "semua")
+        .map((s) => s.label)
+        .join(", "),
+      image: cat.image,
+      posX: pos.x,
+      posY: pos.y,
+    });
+    setCatUploadError("");
+    setCatUploadStatus("");
+    catDialogRef.current?.showModal();
+  };
+
+  const handleCategoryImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCatUploadError("");
+    setCatUploadStatus("");
+
+    if (!file.type.startsWith("image/")) {
+      setCatUploadError(
+        isEn ? "Please select an image file." : "Pilih file gambar (PNG, JPG, WebP)."
+      );
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      setCatUploadError(
+        isEn
+          ? `File too large (${sizeMb} MB). Max 1 MB.`
+          : `Ukuran terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
+      );
+      return;
+    }
+
+    setCatUploading(true);
+    try {
+      const webpBlob = await convertToWebP(file, 0.85);
+      const kb = Math.round(webpBlob.size / 1024);
+      const fileName = `cat-${Date.now()}-${file.name
+        .replace(/\.[^.]+$/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")}.webp`;
+
+      if (supabase) {
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(fileName, webpBlob, {
+            contentType: "image/webp",
+            upsert: false,
+          });
+        if (!upErr) {
+          const { data } = supabase.storage
+            .from(STORAGE_BUCKET)
+            .getPublicUrl(fileName);
+          setCatForm((prev) => ({ ...prev, image: data.publicUrl }));
+          setCatUploadStatus(
+            isEn
+              ? `Converted to WebP (${kb} KB) & uploaded.`
+              : `Diubah ke WebP (${kb} KB) & diunggah.`
+          );
+          return;
+        }
+      }
+
+      // Open square Edit Image cropper right after selecting a file
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          openCropper(reader.result, "category");
+        }
+      };
+      reader.readAsDataURL(webpBlob);
+    } catch (err) {
+      setCatUploadError(
+        err instanceof Error ? err.message : "Gagal memproses foto."
+      );
+    } finally {
+      setCatUploading(false);
+    }
+  };
+
+  const handleSaveCategory = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const label = catForm.label.trim();
+    if (!label) return;
+
+    const slug = (
+      editingCatKey ||
+      label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+    ) as CategorySlug;
+
+    const customSubs = catForm.subcategoriesText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => ({
+        key: s
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, ""),
+        label: s,
+      }));
+
+    const built: CategoryInfo = {
+      key: slug,
+      roman: catForm.roman.trim() || "V",
+      label,
+      subtitle: catForm.subtitle.trim() || `Koleksi ${label}`,
+      description:
+        catForm.description.trim() ||
+        `Koleksi ${label} buatan workshop Sawah Interior, Kerobokan, Bali.`,
+      image: catForm.image.trim() || "/images/decor.jpg",
+      imagePosition: `${catForm.posX}% ${catForm.posY}%`,
+      alt: `Kategori ${label}`,
+      subcategories: [{ key: "semua", label: `Semua ${label}` }, ...customSubs],
+    };
+
+    if (dbMode === "supabase" && supabase) {
+      await supabase.from("categories").upsert({
+        key: built.key,
+        roman: built.roman,
+        label: built.label,
+        subtitle: built.subtitle,
+        description: built.description,
+        image: built.image,
+        alt: built.alt,
+        subcategories: built.subcategories,
+      });
+    }
+
+    const next = editingCatKey
+      ? categories.map((c) => (c.key === editingCatKey ? built : c))
+      : [...categories, built];
+    setCategories(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(
+      editingCatKey
+        ? isEn
+          ? "Category updated"
+          : "Kategori diperbarui"
+        : isEn
+          ? "Category added"
+          : "Kategori ditambahkan"
+    );
+    catDialogRef.current?.close();
+  };
+
+  const handleDeleteCategory = async (key: string, label: string) => {
+    const ok = window.confirm(
+      isEn ? `Delete category "${label}"?` : `Hapus kategori "${label}"?`
+    );
+    if (!ok) return;
+    if (dbMode === "supabase" && supabase) {
+      await supabase.from("categories").delete().eq("key", key);
+    }
+    const next = categories.filter((c) => c.key !== key);
+    setCategories(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(isEn ? "Category deleted" : "Kategori dihapus");
+  };
+
+  const addGalleryImage = (url: string) => {
+    const clean = url.trim();
+    if (!clean) return;
+    setForm((prev) => {
+      const nextGallery = prev.gallery.includes(clean)
+        ? prev.gallery
+        : [...prev.gallery, clean];
+      return {
+        ...prev,
+        image: prev.image || clean,
+        gallery: nextGallery,
+      };
+    });
+  };
+
+  const setAsThumbnail = (url: string) => {
+    setForm((prev) => {
+      const rest = prev.gallery.filter((g) => g !== url);
+      return { ...prev, image: url, gallery: [url, ...rest] };
+    });
+  };
+
+  const removeGalleryImage = (url: string) => {
+    setForm((prev) => {
+      const nextGallery = prev.gallery.filter((g) => g !== url);
+      const nextThumb =
+        prev.image === url ? nextGallery[0] || "" : prev.image;
+      return { ...prev, image: nextThumb, gallery: nextGallery };
+    });
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setUploadError("");
+    setUploadStatus("");
+
+    if (!file.type.startsWith("image/")) {
+      setUploadError(
+        isEn ? "Please select an image file (PNG, JPG, or WebP)." : "Pilih file gambar (PNG, JPG, atau WebP)."
+      );
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      setUploadError(
+        isEn
+          ? `File is too large (${sizeMb} MB). Maximum size is 1 MB.`
+          : `Ukuran file terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
+      );
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const webpBlob = await convertToWebP(file, 0.85);
+      const kb = Math.round(webpBlob.size / 1024);
+      const fileName = `${Date.now()}-${file.name
+        .replace(/\.[^.]+$/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")}.webp`;
+
+      // Try uploading to Supabase Storage bucket `product-images`
+      if (supabase) {
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(fileName, webpBlob, {
+            contentType: "image/webp",
+            upsert: false,
+          });
+
+        if (!upErr) {
+          const { data } = supabase.storage
+            .from(STORAGE_BUCKET)
+            .getPublicUrl(fileName);
+          addGalleryImage(data.publicUrl);
+          setUploadStatus(
+            isEn
+              ? `Converted to WebP (${kb} KB) & added to gallery.`
+              : `Otomatis diubah ke WebP (${kb} KB) & ditambahkan ke galeri.`
+          );
+          return;
+        }
+      }
+
+      // Fallback: local WebP Data URL preview if Storage bucket isn't created yet
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          addGalleryImage(reader.result);
+          setUploadStatus(
+            isEn
+              ? `Converted to WebP (${kb} KB) & added. Create bucket "${STORAGE_BUCKET}" in Supabase Storage for permanent URLs.`
+              : `Otomatis diubah ke WebP (${kb} KB) & ditambahkan. Buat bucket "${STORAGE_BUCKET}" di Supabase Storage untuk URL permanen.`
+          );
+        }
+      };
+      reader.readAsDataURL(webpBlob);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? "Failed to process image."
+            : "Gagal memproses gambar."
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      if (!supabase) {
+        if (active) setDbMode("local");
+        return;
+      }
+
+      const [prodRes, inqRes, catRes] = await Promise.all([
+        supabase.from("products").select("*").order("created_at", { ascending: false }),
+        supabase.from("inquiries").select("*").order("created_at", { ascending: false }),
+        supabase.from("categories").select("*").order("created_at", { ascending: true }),
+      ]);
+
+      if (!active) return;
+
+      if (!catRes.error && catRes.data && catRes.data.length > 0) {
+        setCategories(catRes.data as CategoryInfo[]);
+      }
+
+      if (!prodRes.error && !inqRes.error) {
+        setProducts((prodRes.data as DbProductRow[]).map(rowToProduct));
+        setInquiries(
+          (inqRes.data || []).map((row) => ({
+            id: row.id,
+            customer: row.customer,
+            phone: row.phone,
+            product: row.product,
+            size: row.size,
+            qty: row.qty,
+            note: row.note || "",
+            date: String(row.created_at || "").slice(0, 10),
+            status: row.status as InquiryStatus,
+          }))
+        );
+        setDbMode("supabase");
+        return;
+      }
+
+      // Graceful fallback if SQL schema hasn't been executed yet
+      try {
+        const savedProducts = localStorage.getItem(STORAGE_KEY_PRODUCTS);
+        if (savedProducts) setProducts(JSON.parse(savedProducts));
+        const savedInquiries = localStorage.getItem(STORAGE_KEY_INQUIRIES);
+        if (savedInquiries) setInquiries(JSON.parse(savedInquiries));
+        const savedCats = localStorage.getItem(STORAGE_KEY_CATEGORIES);
+        if (savedCats) setCategories(JSON.parse(savedCats));
+      } catch {
+        // Ignore storage errors
+      }
+      setDbMode("local");
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3000);
+  };
+
+  const openNewProduct = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setUploadError("");
+    setUploadStatus("");
+    dialogRef.current?.showModal();
+  };
+
+  const openEditProduct = (p: Product) => {
+    setEditingId(p.id);
+    setUploadError("");
+    setUploadStatus("");
+    setForm({
+      id: p.id,
+      title: p.title,
+      category: p.category,
+      subcategory: p.subcategory,
+      shortMaterial: p.shortMaterial,
+      priceSmall: String(p.sizes[0]?.priceValue ?? 0),
+      priceMedium: String(p.sizes[1]?.priceValue ?? 0),
+      priceLarge: String(p.sizes[2]?.priceValue ?? 0),
+      leadTime: p.leadTime,
+      desc: p.desc,
+      image: p.image,
+      gallery: p.gallery.length ? p.gallery : [p.image],
+    });
+    dialogRef.current?.showModal();
+  };
+
+  const handleSaveProduct = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const catInfo =
+      categories.find((c) => c.key === form.category) || categories[0] || CATEGORY_CARDS[0];
+    const subInfo =
+      catInfo.subcategories.find((s) => s.key === form.subcategory) ||
+      catInfo.subcategories[1] ||
+      catInfo.subcategories[0];
+
+    const pSmall = Math.max(0, Number(form.priceSmall) || 0);
+    const pMed = Math.max(0, Number(form.priceMedium) || 0);
+    const pLarge = Math.max(0, Number(form.priceLarge) || 0);
+
+    const slug =
+      editingId ||
+      form.title
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") ||
+      `produk-${Date.now()}`;
+
+    const built: Product = {
+      id: slug,
+      title: form.title.trim(),
+      category: form.category,
+      subcategory: subInfo.key,
+      subcategoryLabel: subInfo.label,
+      categoryLabel: catInfo.label,
+      shortMaterial: form.shortMaterial.trim() || "Kayu & Rotan",
+      material: form.shortMaterial.trim() || "Kayu & Rotan",
+      materials: form.shortMaterial
+        .split(",")
+        .map((m) => m.trim())
+        .filter(Boolean),
+      price: formatRupiah(pMed),
+      dimensi: "Custom",
+      leadTime: form.leadTime.trim() || "Pre-Order: 2–4 Minggu",
+      note: "*Tersedia opsi custom ukuran",
+      desc:
+        form.desc.trim() ||
+        "Produk custom buatan workshop Sawah Interior, Kerobokan, Bali.",
+      image: form.image.trim() || form.gallery[0] || "/images/decor.jpg",
+      gallery:
+        form.gallery.length > 0
+          ? form.gallery
+          : [form.image.trim() || "/images/decor.jpg"],
+      alt: form.title.trim(),
+      sizes: [
+        { key: "small", label: "Small", priceValue: pSmall, dimensi: "Custom Small" },
+        { key: "medium", label: "Medium", priceValue: pMed, dimensi: "Custom Medium" },
+        { key: "large", label: "Large", priceValue: pLarge, dimensi: "Custom Large" },
+      ],
+    };
+
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase.from("products").upsert(productToRow(built));
+      if (error) {
+        showToast(`Error Supabase: ${error.message}`);
+        return;
+      }
+    }
+
+    const next = editingId
+      ? products.map((p) => (p.id === editingId ? built : p))
+      : [built, ...products];
+
+    setProducts(next);
+    if (dbMode !== "supabase") {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    showToast(
+      editingId
+        ? isEn
+          ? "Product updated"
+          : "Produk diperbarui"
+        : isEn
+          ? "Product added"
+          : "Produk ditambahkan"
+    );
+    dialogRef.current?.close();
+  };
+
+  const handleDeleteProduct = async (id: string, title: string) => {
+    const ok = window.confirm(
+      isEn ? `Delete "${title}"?` : `Hapus produk "${title}"?`
+    );
+    if (!ok) return;
+
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase.from("products").delete().eq("id", id);
+      if (error) {
+        showToast(`Error Supabase: ${error.message}`);
+        return;
+      }
+    }
+
+    const next = products.filter((p) => p.id !== id);
+    setProducts(next);
+    if (dbMode !== "supabase") {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    showToast(isEn ? "Product deleted" : "Produk dihapus");
+  };
+
+  const cycleInquiryStatus = async (id: string) => {
+    const current = inquiries.find((i) => i.id === id);
+    if (!current) return;
+    const nextStatus = STATUS_CYCLE[current.status];
+
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase
+        .from("inquiries")
+        .update({ status: nextStatus })
+        .eq("id", id);
+      if (error) {
+        showToast(`Error Supabase: ${error.message}`);
+        return;
+      }
+    }
+
+    const next = inquiries.map((inq) =>
+      inq.id === id ? { ...inq, status: nextStatus } : inq
+    );
+    setInquiries(next);
+    if (dbMode !== "supabase") {
+      try {
+        localStorage.setItem(STORAGE_KEY_INQUIRIES, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
+
+  const q = search.trim().toLowerCase();
+  const filteredProducts = products.filter((p) => {
+    const matchCat = catFilter === "semua" || p.category === catFilter;
+    return matchCat && matchesProductQuery(p, q);
+  });
+
+  const totalSubcategories = categories.reduce(
+    (sum, c) => sum + c.subcategories.filter((s) => s.key !== "semua").length,
+    0
+  );
+  const openInquiries = inquiries.filter((i) => i.status !== "completed").length;
+
+  const activeCategoryObj =
+    categories.find((c) => c.key === form.category) || categories[0] || CATEGORY_CARDS[0];
+
+  const statusLabel = (s: InquiryStatus) => {
+    if (isEn) return s === "pending" ? "Pending" : s === "quoted" ? "Quoted" : "Completed";
+    return s === "pending" ? "Menunggu" : s === "quoted" ? "Penawaran" : "Selesai";
+  };
+
+  return (
+    <div className="admin-shell">
+      {/* Sidebar */}
+      <aside className="admin-sidebar">
+        <div className="admin-brand">
+          <Link href="/" aria-label="Sawah Interior">
+            <img
+              src="/images/logo.webp"
+              alt="Sawah Interior"
+              className="brand-logo admin-logo"
+              width={160}
+              height={48}
+            />
+          </Link>
+          <span className="admin-badge">Admin</span>
+        </div>
+
+        <nav className="admin-nav" aria-label="Admin navigation">
+          {(
+            [
+              { id: "overview", label: isEn ? "Dashboard" : "Ringkasan" },
+              { id: "products", label: isEn ? "Products" : "Produk" },
+              { id: "categories", label: isEn ? "Categories" : "Kategori" },
+              { id: "inquiries", label: isEn ? "Inquiries" : "Pesanan WA" },
+              { id: "invoice", label: isEn ? "Invoice / Receipt" : "Buat Invoice" },
+            ] as { id: Tab; label: string }[]
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`admin-nav-btn${tab === item.id ? " is-active" : ""}`}
+              onClick={() => setTab(item.id)}
+            >
+              <span>{item.label}</span>
+              {item.id === "inquiries" && openInquiries > 0 && (
+                <span className="admin-count-pill">{openInquiries}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="admin-sidebar-foot">
+          <Link href="/" className="link-btn">
+            &larr; {isEn ? "View Store" : "Lihat Toko"}
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <div>
+            <p className="eyebrow admin-eyebrow">
+              {isEn ? "Workshop Panel · Kerobokan, Bali" : "Panel Workshop · Kerobokan, Bali"}
+            </p>
+            <h1>
+              {tab === "overview" && (isEn ? "Dashboard Overview" : "Ringkasan Toko")}
+              {tab === "products" && (isEn ? "Products Manager" : "Kelola Produk")}
+              {tab === "categories" && (isEn ? "Categories Archive" : "Arsip Kategori")}
+              {tab === "inquiries" && (isEn ? "Customer Inquiries" : "Pesanan & Pertanyaan")}
+              {tab === "invoice" && (isEn ? "Invoice Generator" : "Buat Invoice / Nota")}
+            </h1>
+          </div>
+
+          <div className="header-actions">
+            <span
+              className={`status-pill ${
+                dbMode === "supabase" ? "status-completed" : "status-pending"
+              }`}
+            >
+              {dbMode === "loading"
+                ? "Checking DB…"
+                : dbMode === "supabase"
+                  ? "Supabase Live"
+                  : "Local (Run SQL)"}
+            </span>
+            <LangToggle />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        {toast && (
+          <p className="admin-toast" role="status" aria-live="polite">
+            {toast}
+          </p>
+        )}
+
+        {/* TAB: OVERVIEW */}
+        {tab === "overview" && (
+          <div className="admin-content">
+            <div className="admin-stats-grid">
+              <div className="admin-stat-card">
+                <span className="admin-stat-label">
+                  {isEn ? "Total Products" : "Total Produk"}
+                </span>
+                <strong className="admin-stat-value">{products.length}</strong>
+              </div>
+              <div className="admin-stat-card">
+                <span className="admin-stat-label">
+                  {isEn ? "Categories" : "Kategori Utama"}
+                </span>
+                <strong className="admin-stat-value">{categories.length}</strong>
+              </div>
+              <div className="admin-stat-card">
+                <span className="admin-stat-label">
+                  {isEn ? "Sub-Categories" : "Sub-Kategori"}
+                </span>
+                <strong className="admin-stat-value">{totalSubcategories}</strong>
+              </div>
+              <div className="admin-stat-card">
+                <span className="admin-stat-label">
+                  {isEn ? "Open Inquiries" : "Pesanan Aktif"}
+                </span>
+                <strong className="admin-stat-value">{openInquiries}</strong>
+              </div>
+            </div>
+
+            <div className="admin-overview-grid">
+              <section className="admin-panel">
+                <div className="admin-panel-head">
+                  <h2>{isEn ? "Recent Inquiries" : "Pesanan Terbaru"}</h2>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setTab("inquiries")}
+                  >
+                    {isEn ? "View all" : "Lihat semua"}
+                  </button>
+                </div>
+
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>{isEn ? "Client" : "Klien"}</th>
+                        <th>{isEn ? "Product" : "Produk"}</th>
+                        <th>{isEn ? "Size" : "Ukuran"}</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inquiries.slice(0, 4).map((inq) => (
+                        <tr key={inq.id}>
+                          <td>
+                            <strong>{inq.customer}</strong>
+                            <span className="admin-cell-sub">{inq.date}</span>
+                          </td>
+                          <td>
+                            {inq.product} &times; {inq.qty}
+                          </td>
+                          <td>{inq.size}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className={`status-pill status-${inq.status}`}
+                              onClick={() => cycleInquiryStatus(inq.id)}
+                              title={isEn ? "Click to change status" : "Klik untuk ubah status"}
+                            >
+                              {statusLabel(inq.status)}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="admin-panel">
+                <div className="admin-panel-head">
+                  <h2>{isEn ? "Products by Category" : "Produk per Kategori"}</h2>
+                </div>
+                <ul className="admin-bar-list">
+                  {categories.map((cat) => {
+                    const count = products.filter((p) => p.category === cat.key).length;
+                    const pct = products.length
+                      ? Math.round((count / products.length) * 100)
+                      : 0;
+                    return (
+                      <li key={cat.key}>
+                        <div className="admin-bar-meta">
+                          <span>
+                            {cat.roman}. {cat.label}
+                          </span>
+                          <strong>{count}</strong>
+                        </div>
+                        <div className="admin-bar-track">
+                          <div
+                            className="admin-bar-fill"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="admin-demo-note">
+                  {dbMode === "supabase"
+                    ? isEn
+                      ? "Connected to Supabase database."
+                      : "Terhubung langsung ke database Supabase."
+                    : isEn
+                      ? "Run supabase/schema.sql in Supabase SQL Editor to go live."
+                      : "Jalankan supabase/schema.sql di SQL Editor Supabase agar tersimpan ke database."}
+                </p>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: PRODUCTS */}
+        {tab === "products" && (
+          <div className="admin-content">
+            <div className="admin-toolbar">
+              <div className="admin-toolbar-left">
+                <div className="search-wrap" role="search">
+                  <svg
+                    className="search-icon"
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+                  </svg>
+                  <input
+                    type="search"
+                    className="search-input"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={isEn ? "Search product…" : "Cari produk…"}
+                  />
+                </div>
+
+                <select
+                  className="admin-select"
+                  value={catFilter}
+                  onChange={(e) =>
+                    setCatFilter(e.target.value as "semua" | CategorySlug)
+                  }
+                  aria-label="Filter category"
+                >
+                  <option value="semua">{isEn ? "All Categories" : "Semua Kategori"}</option>
+                  {categories.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={openNewProduct}
+              >
+                + {isEn ? "Add Product" : "Tambah Produk"}
+              </button>
+            </div>
+
+            <div className="admin-panel">
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{isEn ? "Product" : "Produk"}</th>
+                      <th>{isEn ? "Category" : "Kategori"}</th>
+                      <th>{isEn ? "Price (M)" : "Harga (M)"}</th>
+                      <th>{isEn ? "Lead Time" : "Estimasi"}</th>
+                      <th>{isEn ? "Actions" : "Aksi"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredProducts.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          <div className="admin-prod-cell">
+                            <img
+                              src={p.image}
+                              alt=""
+                              width={44}
+                              height={44}
+                              className="admin-thumb"
+                            />
+                            <div>
+                              <strong>{p.title}</strong>
+                              <span className="admin-cell-sub">
+                                {p.shortMaterial}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          {p.categoryLabel}
+                          <span className="admin-cell-sub">
+                            {p.subcategoryLabel}
+                          </span>
+                        </td>
+                        <td>{p.price}</td>
+                        <td>{p.leadTime}</td>
+                        <td>
+                          <div className="admin-row-actions">
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={() => openEditProduct(p)}
+                            >
+                              {isEn ? "Edit" : "Ubah"}
+                            </button>
+                            <button
+                              type="button"
+                              className="link-btn admin-delete-btn"
+                              onClick={() => handleDeleteProduct(p.id, p.title)}
+                            >
+                              {isEn ? "Delete" : "Hapus"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: CATEGORIES */}
+        {tab === "categories" && (
+          <div className="admin-content">
+            <div className="admin-toolbar">
+              <p className="admin-demo-note" style={{ margin: 0 }}>
+                {isEn
+                  ? "Add, edit, or customize the cover photo for each category."
+                  : "Tambah, ubah, atau sesuaikan foto sampul untuk setiap kategori."}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={openNewCategory}
+              >
+                + {isEn ? "Add Category" : "Tambah Kategori"}
+              </button>
+            </div>
+
+            <div className="admin-cat-grid">
+              {categories.map((cat) => {
+                const count = products.filter((p) => p.category === cat.key).length;
+                return (
+                  <article key={cat.key} className="admin-panel admin-cat-card">
+                    <div className="admin-cat-banner">
+                      <img
+                        src={cat.image}
+                        alt={cat.alt}
+                        style={{ objectPosition: cat.imagePosition || "50% 50%" }}
+                      />
+                    </div>
+                    <div className="admin-panel-head">
+                      <div>
+                        <span className="eyebrow">No. {cat.roman}</span>
+                        <h2>{cat.label}</h2>
+                      </div>
+                      <span className="admin-count-pill">
+                        {count} {isEn ? "items" : "produk"}
+                      </span>
+                    </div>
+                    <p>{cat.description}</p>
+                    <div className="admin-tag-row">
+                      {cat.subcategories
+                        .filter((s) => s.key !== "semua")
+                        .map((sub) => (
+                          <span key={sub.key} className="admin-tag">
+                            {sub.label}
+                          </span>
+                        ))}
+                    </div>
+                    <div className="admin-cat-foot admin-row-actions">
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => openEditCategory(cat)}
+                      >
+                        {isEn ? "Edit" : "Ubah"}
+                      </button>
+                      <button
+                        type="button"
+                        className="link-btn admin-delete-btn"
+                        onClick={() => handleDeleteCategory(cat.key, cat.label)}
+                      >
+                        {isEn ? "Delete" : "Hapus"}
+                      </button>
+                      <Link
+                        href={`/kategori/${cat.key}`}
+                        className="link-btn"
+                        style={{ marginLeft: "auto" }}
+                      >
+                        {isEn ? "Open →" : "Buka →"}
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: INQUIRIES */}
+        {tab === "inquiries" && (
+          <div className="admin-content">
+            <div className="admin-panel">
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>{isEn ? "Client" : "Klien"}</th>
+                      <th>{isEn ? "Product & Note" : "Produk & Catatan"}</th>
+                      <th>Status</th>
+                      <th>WhatsApp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {inquiries.map((inq) => (
+                      <tr key={inq.id}>
+                        <td>{inq.id}</td>
+                        <td>
+                          <strong>{inq.customer}</strong>
+                          <span className="admin-cell-sub">{inq.date}</span>
+                        </td>
+                        <td>
+                          <strong>
+                            {inq.product} ({inq.size} &times; {inq.qty})
+                          </strong>
+                          <span className="admin-cell-sub">{inq.note}</span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className={`status-pill status-${inq.status}`}
+                            onClick={() => cycleInquiryStatus(inq.id)}
+                          >
+                            {statusLabel(inq.status)}
+                          </button>
+                        </td>
+                        <td>
+                          <a
+                            href={`https://wa.me/${inq.phone}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="link-btn"
+                          >
+                            {isEn ? "Reply" : "Balas"}
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* TAB: INVOICE */}
+        {tab === "invoice" && (
+          <div className="admin-content">
+            <InvoiceBuilder products={products} isEn={isEn} />
+          </div>
+        )}
+      </div>
+
+      {/* Native <dialog> Add/Edit Product Modal */}
+      <dialog
+        ref={dialogRef}
+        className="product-dialog admin-dialog"
+        aria-labelledby="admin-dialog-title"
+        onClick={(e) => {
+          if (e.target === dialogRef.current) dialogRef.current?.close();
+        }}
+      >
+        <form className="admin-form" onSubmit={handleSaveProduct}>
+          <div className="admin-panel-head">
+            <h2 id="admin-dialog-title">
+              {editingId
+                ? isEn
+                  ? "Edit Product"
+                  : "Ubah Produk"
+                : isEn
+                  ? "Add New Product"
+                  : "Tambah Produk Baru"}
+            </h2>
+            <button
+              type="button"
+              className="dialog-close"
+              aria-label="Close"
+              onClick={() => dialogRef.current?.close()}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className="admin-form-grid">
+            <label className="field">
+              <span>{isEn ? "Product Name" : "Nama Produk"}</span>
+              <input
+                required
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Material" : "Material"}</span>
+              <input
+                required
+                value={form.shortMaterial}
+                onChange={(e) =>
+                  setForm({ ...form, shortMaterial: e.target.value })
+                }
+                placeholder="Kayu, Rotan, Linen"
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Category" : "Kategori"}</span>
+              <select
+                value={form.category}
+                onChange={(e) => {
+                  const nextCat = e.target.value as CategorySlug;
+                  const info =
+                    CATEGORY_CARDS.find((c) => c.key === nextCat) ||
+                    CATEGORY_CARDS[0];
+                  setForm({
+                    ...form,
+                    category: nextCat,
+                    subcategory:
+                      info.subcategories[1]?.key || info.subcategories[0].key,
+                  });
+                }}
+              >
+                {CATEGORY_CARDS.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Sub-Category" : "Sub-Kategori"}</span>
+              <select
+                value={form.subcategory}
+                onChange={(e) =>
+                  setForm({ ...form, subcategory: e.target.value })
+                }
+              >
+                {activeCategoryObj.subcategories
+                  .filter((s) => s.key !== "semua")
+                  .map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Price Small (Rp)</span>
+              <input
+                type="number"
+                required
+                value={form.priceSmall}
+                onChange={(e) =>
+                  setForm({ ...form, priceSmall: e.target.value })
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Price Medium (Rp)</span>
+              <input
+                type="number"
+                required
+                value={form.priceMedium}
+                onChange={(e) =>
+                  setForm({ ...form, priceMedium: e.target.value })
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Price Large (Rp)</span>
+              <input
+                type="number"
+                required
+                value={form.priceLarge}
+                onChange={(e) =>
+                  setForm({ ...form, priceLarge: e.target.value })
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Lead Time" : "Estimasi Pre-Order"}</span>
+              <input
+                value={form.leadTime}
+                onChange={(e) => setForm({ ...form, leadTime: e.target.value })}
+              />
+            </label>
+          </div>
+
+          <div className="field">
+            <span>
+              {isEn
+                ? "Thumbnail & Gallery (Max 1 MB · Auto WebP)"
+                : "Thumbnail & Galeri (Maks 1 MB · Otomatis WebP)"}
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleImageUpload}
+              disabled={uploading}
+              className="admin-file-input"
+            />
+            {uploadError && (
+              <p className="admin-upload-error" role="alert">
+                {uploadError}
+              </p>
+            )}
+            {uploadStatus && (
+              <p className="admin-upload-ok" role="status">
+                {uploadStatus}
+              </p>
+            )}
+
+            {/* Thumbnail manager grid */}
+            {form.gallery.length > 0 && (
+              <div className="admin-thumb-grid">
+                {form.gallery.map((src, idx) => {
+                  const isMain = src === form.image;
+                  return (
+                    <div
+                      key={`${src.slice(0, 40)}-${idx}`}
+                      className={`admin-thumb-item${isMain ? " is-main" : ""}`}
+                    >
+                      <img src={src} alt={`Foto ${idx + 1}`} />
+                      <button
+                        type="button"
+                        className="admin-thumb-remove"
+                        onClick={() => removeGalleryImage(src)}
+                        aria-label={isEn ? "Remove photo" : "Hapus foto"}
+                      >
+                        &times;
+                      </button>
+                      {isMain ? (
+                        <span className="admin-thumb-badge">Thumbnail</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="admin-thumb-set"
+                          onClick={() => setAsThumbnail(src)}
+                        >
+                          {isEn ? "Set Main" : "Jadikan Utama"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="admin-url-add">
+              <input
+                value={newImgUrl}
+                onChange={(e) => setNewImgUrl(e.target.value)}
+                placeholder={
+                  isEn
+                    ? "Or paste image URL / path…"
+                    : "Atau tempel URL / path foto…"
+                }
+                aria-label="Add image URL"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  addGalleryImage(newImgUrl);
+                  setNewImgUrl("");
+                }}
+              >
+                {isEn ? "Add" : "Tambah"}
+              </button>
+            </div>
+          </div>
+
+          <label className="field">
+            <span>{isEn ? "Description" : "Deskripsi"}</span>
+            <textarea
+              rows={3}
+              value={form.desc}
+              onChange={(e) => setForm({ ...form, desc: e.target.value })}
+            />
+          </label>
+
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => dialogRef.current?.close()}
+            >
+              {isEn ? "Cancel" : "Batal"}
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {isEn ? "Save Product" : "Simpan Produk"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {/* Native <dialog> Add/Edit Category Modal */}
+      <dialog
+        ref={catDialogRef}
+        className="product-dialog admin-dialog"
+        aria-labelledby="cat-dialog-title"
+        onClick={(e) => {
+          if (e.target === catDialogRef.current) catDialogRef.current?.close();
+        }}
+      >
+        <form className="admin-form" onSubmit={handleSaveCategory}>
+          <div className="admin-panel-head">
+            <h2 id="cat-dialog-title">
+              {editingCatKey
+                ? isEn
+                  ? "Edit Category"
+                  : "Ubah Kategori"
+                : isEn
+                  ? "Add New Category"
+                  : "Tambah Kategori Baru"}
+            </h2>
+            <button
+              type="button"
+              className="dialog-close"
+              aria-label="Close"
+              onClick={() => catDialogRef.current?.close()}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className="admin-form-grid">
+            <label className="field">
+              <span>{isEn ? "Category Name" : "Nama Kategori"}</span>
+              <input
+                required
+                value={catForm.label}
+                onChange={(e) =>
+                  setCatForm({ ...catForm, label: e.target.value })
+                }
+                placeholder="Mis: Dekorasi"
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Number (Roman)" : "Nomor (Romawi)"}</span>
+              <input
+                value={catForm.roman}
+                onChange={(e) =>
+                  setCatForm({ ...catForm, roman: e.target.value })
+                }
+                placeholder="V"
+              />
+            </label>
+          </div>
+
+          <label className="field">
+            <span>{isEn ? "Subtitle" : "Subjudul Singkat"}</span>
+            <input
+              value={catForm.subtitle}
+              onChange={(e) =>
+                setCatForm({ ...catForm, subtitle: e.target.value })
+              }
+              placeholder="Cermin, vas keramik & dekorasi dinding"
+            />
+          </label>
+
+          <label className="field">
+            <span>
+              {isEn
+                ? "Sub-Categories (comma separated)"
+                : "Sub-Kategori (pisahkan dengan koma)"}
+            </span>
+            <input
+              value={catForm.subcategoriesText}
+              onChange={(e) =>
+                setCatForm({ ...catForm, subcategoriesText: e.target.value })
+              }
+              placeholder="Rotan, Kayu, Keramik"
+            />
+          </label>
+
+          <label className="field">
+            <span>{isEn ? "Description" : "Deskripsi"}</span>
+            <textarea
+              rows={2}
+              value={catForm.description}
+              onChange={(e) =>
+                setCatForm({ ...catForm, description: e.target.value })
+              }
+            />
+          </label>
+
+          <div className="field">
+            <span>
+              {isEn
+                ? "Category Photo (Max 1 MB · Auto WebP)"
+                : "Foto Kategori (Maks 1 MB · Otomatis WebP)"}
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleCategoryImageUpload}
+              disabled={catUploading}
+              className="admin-file-input"
+            />
+            {catUploadError && (
+              <p className="admin-upload-error" role="alert">
+                {catUploadError}
+              </p>
+            )}
+            {catUploadStatus && (
+              <p className="admin-upload-ok" role="status">
+                {catUploadStatus}
+              </p>
+            )}
+            {catForm.image && (
+              <div className="admin-crop-box">
+                <div className="admin-crop-preview">
+                  <img
+                    src={catForm.image}
+                    alt="Category preview"
+                    style={{ objectPosition: `${catForm.posX}% ${catForm.posY}%` }}
+                  />
+                </div>
+                <div className="admin-crop-controls">
+                  <label className="admin-range-field">
+                    <span>
+                      {isEn ? "Horizontal Position" : "Geser Kiri / Kanan"} ({catForm.posX}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={catForm.posX}
+                      onChange={(e) =>
+                        setCatForm({ ...catForm, posX: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="admin-range-field">
+                    <span>
+                      {isEn ? "Vertical Position" : "Geser Atas / Bawah"} ({catForm.posY}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={catForm.posY}
+                      onChange={(e) =>
+                        setCatForm({ ...catForm, posY: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => openCropper(catForm.image, "category")}
+                  >
+                    {isEn ? "Edit / Crop Image" : "Atur / Potong Foto"}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setCatForm({ ...catForm, posX: 50, posY: 50 })}
+                  >
+                    {isEn ? "Reset center" : "Reset tengah"}
+                  </button>
+                  <input
+                    value={catForm.image}
+                    onChange={(e) =>
+                      setCatForm({ ...catForm, image: e.target.value })
+                    }
+                    placeholder="/images/decor.jpg"
+                    aria-label="Category image URL"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => catDialogRef.current?.close()}
+            >
+              {isEn ? "Cancel" : "Batal"}
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {isEn ? "Save Category" : "Simpan Kategori"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+      <ImageCropModal
+        src={cropState.src}
+        open={cropState.open}
+        aspect={1}
+        isEn={isEn}
+        onCancel={() => setCropState((prev) => ({ ...prev, open: false }))}
+        onApply={handleCropApply}
+      />
+    </div>
+  );
+}
