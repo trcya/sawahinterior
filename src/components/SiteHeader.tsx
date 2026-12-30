@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useLang } from "./LanguageProvider";
 import { LangToggle } from "./LangToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -34,10 +36,27 @@ const NAV_COPY = {
 
 export function SiteHeader() {
   const { lang } = useLang();
+  const pathname = usePathname();
   const t = NAV_COPY[lang];
 
+  const isHome = pathname === "/";
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 48);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname]);
+
+  const isTransparent = isHome && !scrolled;
+
   return (
-    <header className="site-header">
+    <header
+      className={`site-header${isHome ? " is-home" : ""}${
+        isTransparent ? " is-transparent" : ""
+      }`}
+    >
       <div className="container header-inner">
         <Link href="/" className="brand" aria-label="Sawah Interior">
           <img

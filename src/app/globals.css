@@ -145,9 +145,50 @@ p {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
+  transition: background-color 0.3s ease, border-color 0.3s ease,
+    backdrop-filter 0.3s ease;
+}
+
+/* On home page, overlay the full-screen scenic hero cleanly */
+.site-header.is-home {
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+
+.site-header.is-transparent {
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+
+.site-header.is-transparent .brand-logo {
+  filter: invert(1) brightness(1.08);
+}
+
+.site-header.is-transparent .site-nav a,
+.site-header.is-transparent .lang-trigger,
+.site-header.is-transparent .theme-toggle {
+  color: #fbf6ec;
+  border-color: rgba(251, 246, 236, 0.55);
+}
+
+.site-header.is-transparent .site-nav a:hover,
+.site-header.is-transparent .site-nav a:focus-visible {
+  color: #ffffff;
+}
+
+.site-header.is-transparent .lang-caret {
+  color: #fbf6ec;
+}
+
+.site-header.is-transparent .lang-trigger:hover,
+.site-header.is-transparent .theme-toggle:hover {
+  background: rgba(24, 18, 12, 0.32);
+  border-color: #fbf6ec;
 }
 
 .header-inner {
@@ -417,7 +458,7 @@ p {
    ========================================================================== */
 .hero-scenic {
   position: relative;
-  min-height: calc(100svh - 4.25rem);
+  min-height: 100svh;
   display: grid;
   place-items: center;
   overflow: hidden;
