@@ -2432,16 +2432,16 @@ p {
   cursor: pointer;
 }
 
-/* Printable Invoice Sheet — warm archival white/sand look matching reference */
+/* Printable Invoice Sheet — clean unified white matching Light Mode & A4 print */
 .inv-sheet {
-  background: #fbf8f3;
-  color: #2f251b;
-  border: 1px solid #dfd3c3;
+  background: #ffffff;
+  color: #211e1a;
+  border: 1px solid #e5e2dc;
   padding: clamp(1.5rem, 4vw, 3rem);
   max-width: 860px;
   width: 100%;
   margin-inline: auto;
-  box-shadow: 0 12px 32px rgba(47, 37, 27, 0.08);
+  box-shadow: 0 12px 32px rgba(33, 30, 26, 0.06);
 }
 
 .inv-sheet p {
@@ -2479,8 +2479,9 @@ p {
 .inv-badge {
   display: inline-block;
   padding: 0.28rem 0.9rem;
-  background: #e9dfd2;
-  color: #3d2c1e;
+  background: #f5f5f3;
+  color: #211e1a;
+  border: 1px solid #e5e2dc;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
   font-weight: 500;
@@ -2488,15 +2489,15 @@ p {
 
 .inv-rule {
   border: none;
-  border-top: 1px solid #d7c9b6;
+  border-top: 1px solid #e5e2dc;
   margin: 1.25rem 0;
 }
 
 .inv-chip {
   display: inline-block;
   padding: 0.22rem 0.7rem;
-  background: #e9dfd2;
-  color: #3d2c1e;
+  background: #f5f5f3;
+  color: #211e1a;
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -2549,22 +2550,22 @@ p {
 }
 
 .inv-table th {
-  background: #ebe2d5;
-  color: #3d2c1e;
+  background: #f5f5f3;
+  color: #211e1a;
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 0.65rem 0.55rem;
-  border: 1px solid #d7c9b6;
+  border: 1px solid #dedad2;
   text-align: left;
   font-weight: 600;
 }
 
 .inv-table td {
   padding: 0.65rem 0.55rem;
-  border: 1px solid #dfd3c3;
+  border: 1px solid #e5e2dc;
   vertical-align: middle;
-  color: #2f251b;
+  color: #211e1a;
 }
 
 .inv-table .col-no,
@@ -2671,8 +2672,9 @@ p {
 .inv-grand-row {
   display: flex;
   justify-content: space-between;
-  background: #e9dfd2;
-  color: #2f251b;
+  background: #f5f5f3;
+  color: #211e1a;
+  border: 1px solid #dedad2;
   padding: 0.7rem 0.9rem;
   font-size: 1.2rem;
   margin-top: 0.25rem;
@@ -2687,10 +2689,11 @@ p {
 }
 
 .inv-notes-box {
-  background: #efe7dc;
+  background: #f5f5f3;
+  border: 1px solid #e5e2dc;
   padding: 1rem 1.2rem;
   font-size: 0.82rem;
-  color: #3d2c1e;
+  color: #211e1a;
 }
 
 .inv-notes-box strong {
@@ -2754,17 +2757,21 @@ p {
 
 @media print {
   @page {
-    size: A4;
-    margin: 10mm;
+    size: A4 portrait;
+    margin: 8mm;
   }
 
+  html,
   body,
   .admin-shell,
-  .admin-main {
+  .admin-main,
+  .admin-content,
+  .inv-builder {
     background: #ffffff !important;
     padding: 0 !important;
     margin: 0 !important;
     display: block !important;
+    width: 100% !important;
   }
 
   .admin-sidebar,
@@ -2785,10 +2792,164 @@ p {
     max-width: none !important;
     width: 100% !important;
     padding: 0 !important;
-    background: #fbf8f3 !important;
+    background: #ffffff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  .inv-logo {
+    height: 2.9rem;
+  }
+
+  .inv-title {
+    font-size: 2rem;
+  }
+
+  .inv-rule {
+    margin: 0.7rem 0;
+  }
+
+  .inv-parties,
+  .inv-dates {
+    gap: 1.25rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-table {
+    font-size: 0.78rem;
+  }
+
+  .inv-table thead {
+    display: table-header-group;
+  }
+
+  .inv-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-table th,
+  .inv-table td {
+    padding: 0.42rem 0.4rem;
+  }
+
+  .inv-prod-img,
+  .inv-prod-placeholder {
+    width: 44px;
+    height: 44px;
+  }
+
+  .inv-bottom {
+    margin-top: 0.9rem;
+    gap: 1.25rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-grand-row {
+    padding: 0.5rem 0.7rem;
+    font-size: 1.05rem;
+  }
+
+  .inv-sheet-foot {
+    margin-top: 0.95rem;
+    gap: 1rem;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .inv-notes-box {
+    padding: 0.65rem 0.85rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* ==========================================================================
+   Admin Login Gate (AdminAuthGate.tsx)
+   ========================================================================== */
+.login-shell {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: var(--bg);
+  position: relative;
+}
+
+.login-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+}
+
+.login-card {
+  width: min(100%, 420px);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: clamp(2rem, 4vw, 2.75rem);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 1.5rem;
+}
+
+.login-brand {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+}
+
+.login-brand h1 {
+  font-size: 2rem;
+  margin: 0.25rem 0 0;
+}
+
+.login-form {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.login-form .field span {
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.login-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-pass-wrap input {
+  padding-right: 4rem;
+}
+
+.login-eye-btn {
+  position: absolute;
+  right: 0.65rem;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.login-note {
+  margin: 0;
+  font-size: 0.78rem;
+  text-align: center;
+  color: var(--ink-muted);
 }
 
 /* ==========================================================================

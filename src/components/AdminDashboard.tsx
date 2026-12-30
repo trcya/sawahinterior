@@ -932,10 +932,18 @@ export function AdminDashboard() {
           ))}
         </nav>
 
-        <div className="admin-sidebar-foot">
+        <div className="admin-sidebar-foot" style={{ display: "grid", gap: "0.75rem" }}>
           <Link href="/" className="link-btn">
             &larr; {isEn ? "View Store" : "Lihat Toko"}
           </Link>
+          <button
+            type="button"
+            className="link-btn admin-delete-btn"
+            style={{ justifySelf: "start" }}
+            onClick={() => supabase?.auth.signOut()}
+          >
+            {isEn ? "Sign Out" : "Keluar"}
+          </button>
         </div>
       </aside>
 
