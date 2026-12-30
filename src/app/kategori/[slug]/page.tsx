@@ -47,9 +47,9 @@ export default async function CategoryPage({
       <SiteHeader />
 
       <main>
-        {/* Lawas split 50/50 banner: text left, full-bleed preview image right */}
-        <section className="category-split-hero section-tinted section-archival">
-          <div className="category-split-text">
+        {/* Straight to collection: compact breadcrumb + sub-category dropdown, search & products */}
+        <section className="section">
+          <div className="container">
             <nav className="breadcrumb" aria-label="Breadcrumb">
               <Link href="/">Beranda</Link>
               <span aria-hidden="true">/</span>
@@ -58,46 +58,6 @@ export default async function CategoryPage({
               <span aria-current="page">{category.label}</span>
             </nav>
 
-            <p className="eyebrow">Arsip No. {category.roman}</p>
-            <h1>{category.label}</h1>
-            <p className="hero-lead">{category.description}</p>
-            <Link href="/#kategori" className="link-btn">
-              &larr; Kembali ke Our Category
-            </Link>
-          </div>
-
-          <div className="category-split-media">
-            {category.key === "kursi" ? (
-              <div className="preview-crossfade" aria-label="Preview koleksi kursi">
-                <img
-                  src="/images/chair.jpg"
-                  alt="Preview Kursi Santai Padi berbahan kayu jati dan rotan"
-                  width={900}
-                  height={900}
-                  className="preview-slide preview-slide-a"
-                />
-                <img
-                  src="/images/sofa.jpg"
-                  alt="Preview Sofa Linen Kapas berbahan kayu jati dan linen krem"
-                  width={900}
-                  height={900}
-                  className="preview-slide preview-slide-b"
-                />
-              </div>
-            ) : (
-              <img
-                src={category.image}
-                alt={category.alt}
-                width={900}
-                height={900}
-              />
-            )}
-          </div>
-        </section>
-
-        {/* Sub-category filter & products */}
-        <section className="section">
-          <div className="container">
             <CategoryView category={category} products={categoryProducts} />
           </div>
         </section>
