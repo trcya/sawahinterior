@@ -159,7 +159,7 @@ export function AdminAuthGate({ children }: AdminAuthGateProps) {
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="sawahinterior01@gmail.com"
+              placeholder="johndoe@example.com"
               disabled={isLocked || submitting}
             />
           </label>
