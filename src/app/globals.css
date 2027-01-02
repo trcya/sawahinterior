@@ -3487,14 +3487,18 @@ p {
   font-family: var(--font-serif), Georgia, serif;
   font-size: clamp(2.1rem, 4vw, 3rem);
   font-weight: 600;
+  line-height: 1.15;
   letter-spacing: 0.04em;
   color: #3d2c1e;
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.55rem;
 }
 
 .inv-badge {
-  display: inline-block;
-  padding: 0.28rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.38rem 0.9rem;
+  line-height: 1.2;
   background: #f5f5f3;
   color: #211e1a;
   border: 1px solid #e5e2dc;
@@ -3510,8 +3514,10 @@ p {
 }
 
 .inv-chip {
-  display: inline-block;
-  padding: 0.22rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.7rem;
+  line-height: 1.2;
   background: #f5f5f3;
   color: #211e1a;
   font-size: 0.7rem;
@@ -3688,10 +3694,12 @@ p {
 .inv-grand-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  line-height: 1.25;
   background: #f5f5f3;
   color: #211e1a;
   border: 1px solid #dedad2;
-  padding: 0.7rem 0.9rem;
+  padding: 0.75rem 0.9rem;
   font-size: 1.2rem;
   margin-top: 0.25rem;
 }

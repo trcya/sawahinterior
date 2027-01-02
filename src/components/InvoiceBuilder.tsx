@@ -247,6 +247,12 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
             clonedSheet.querySelectorAll<HTMLElement>(".print-only").forEach((p) => {
               p.style.display = "inline";
             });
+            const titleEl = clonedSheet.querySelector<HTMLElement>(".inv-title");
+            if (titleEl) {
+              titleEl.style.fontSize = "44px";
+              titleEl.style.lineHeight = "1.2";
+              titleEl.style.marginBottom = "10px";
+            }
             clonedSheet.style.width = "794px";
             clonedSheet.style.maxWidth = "794px";
             clonedSheet.style.margin = "0";
