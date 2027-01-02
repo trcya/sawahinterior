@@ -73,7 +73,7 @@ export function SiteHeader() {
         isTransparent ? " is-transparent" : ""
       }`}
     >
-      <div className="container header-inner header-inner-centered">
+      <div className="header-inner-centered">
         {/* Left: hamburger on mobile + logo on subpages */}
         <div className="header-left-slot">
           <button
