@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type Product } from "@/data/products";
 import { useLang } from "./LanguageProvider";
 import { WhatsAppIcon } from "./WhatsAppIcon";
@@ -19,22 +19,70 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [sizeIndex, setSizeIndex] = useState(1); // Default: Medium
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");
-  const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
 
-  const handleZoomMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setZoom({ active: true, x, y });
+  // Magnifier lightbox state (adjustable zoom 1x..4x + drag to pan)
+  const zoomDialogRef = useRef<HTMLDialogElement>(null);
+  const [zoomLevel, setZoomLevel] = useState(2);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
+
+  const openMagnifier = () => {
+    setZoomLevel(2);
+    setPan({ x: 0, y: 0 });
+    zoomDialogRef.current?.showModal();
   };
 
+  const closeMagnifier = () => {
+    zoomDialogRef.current?.close();
+  };
+
+  const handlePanStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+    dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+  };
+
+  const handlePanMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    setPan({
+      x: dragStart.current.px + (e.clientX - dragStart.current.x),
+      y: dragStart.current.py + (e.clientY - dragStart.current.y),
+    });
+  };
+
+  const handlePanEnd = () => setDragging(false);
+
   const activeSize = product.sizes[sizeIndex] || product.sizes[0];
-  const totalPrice = activeSize.priceValue * qty;
+  const availableAddons = product.addons || [];
+  const selectedAddons = availableAddons.filter((a) => selectedAddonIds.includes(a.id));
+  const addonsUnitTotal = selectedAddons.reduce((sum, a) => sum + a.priceValue, 0);
+  const unitPrice = activeSize.priceValue + addonsUnitTotal;
+  const totalPrice = unitPrice * qty;
+  const activePhoto = product.gallery[selectedImage] || product.image;
+
+  const toggleAddon = (id: string) => {
+    setSelectedAddonIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+    setAddedNote("");
+  };
 
   const buildWhatsAppMessage = () => {
-    if (lang === "ru") {
+    const addonLineRu = selectedAddons.length
+      ? `- Дополнения: ${selectedAddons.map((a) => `${a.label} (+${formatPrice(a.priceValue)})`).join(", ")}`
+      : null;
+    const addonLineEn = selectedAddons.length
+      ? `- Add-Ons: ${selectedAddons.map((a) => `${a.label} (+${formatPrice(a.priceValue)})`).join(", ")}`
+      : null;
+    const addonLineId = selectedAddons.length
+      ? `- Add-On: ${selectedAddons.map((a) => `${a.label} (+${formatPrice(a.priceValue)})`).join(", ")}`
+      : null;
+
+    if (isRu) {
       return [
         "Здравствуйте, Sawah Interior,",
         `Я хотел(а) бы уточнить информацию о товаре *${product.title}*.`,
@@ -42,6 +90,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Детали заказа:",
         `- Товар: ${product.title}`,
         `- Размер: ${activeSize.label} (${activeSize.dimensi})`,
+        ...(addonLineRu ? [addonLineRu] : []),
         `- Количество: ${qty}`,
         `- Примерная сумма: ${formatPrice(totalPrice)}`,
         "",
@@ -57,6 +106,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Order Details:",
         `- Product: ${product.title}`,
         `- Size: ${activeSize.label} (${activeSize.dimensi})`,
+        ...(addonLineEn ? [addonLineEn] : []),
         `- Quantity: ${qty}`,
         `- Estimated Total: ${formatPrice(totalPrice)}`,
         "",
@@ -71,6 +121,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       "Detail Pesanan:",
       `- Produk: ${product.title}`,
       `- Ukuran: ${activeSize.label} (${activeSize.dimensi})`,
+      ...(addonLineId ? [addonLineId] : []),
       `- Jumlah: ${qty}`,
       `- Estimasi Total: ${formatPrice(totalPrice)}`,
       "",
@@ -107,7 +158,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       </nav>
 
       <div className="pdp-grid">
-        {/* Left: vertical thumbnail strip + large clean main photo */}
+        {/* Left: vertical thumbnail strip + calm main photo with magnifying glass button */}
         <div className="pdp-gallery">
           <div
             className="pdp-thumbs"
@@ -128,25 +179,36 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             ))}
           </div>
 
-          <div
-            className={`pdp-main-media${zoom.active ? " is-zoomed" : ""}`}
-            onMouseMove={handleZoomMove}
-            onMouseEnter={handleZoomMove}
-            onMouseLeave={() => setZoom((z) => ({ ...z, active: false }))}
-            title={isEn ? "Hover to zoom detail" : "Arahkan kursor untuk memperbesar detail"}
-          >
+          <div className="pdp-main-media pdp-main-static">
             <img
-              src={product.gallery[selectedImage] || product.image}
+              src={activePhoto}
               alt={product.alt}
               width={900}
               height={720}
-              style={{
-                transformOrigin: `${zoom.x}% ${zoom.y}%`,
-              }}
             />
-            <span className="pdp-zoom-hint" aria-hidden="true">
-              {isRu ? "Наведите для увеличения" : isEn ? "Hover to zoom" : "Arahkan untuk zoom"}
-            </span>
+            <button
+              type="button"
+              className="pdp-magnifier-btn"
+              onClick={openMagnifier}
+              aria-label={isRu ? "Увеличить фото" : isEn ? "Zoom photo" : "Perbesar foto"}
+              title={isRu ? "Увеличить фото" : isEn ? "Zoom photo" : "Perbesar foto"}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+              </svg>
+              <span>{isRu ? "Лупа" : isEn ? "Zoom" : "Perbesar"}</span>
+            </button>
           </div>
         </div>
 
@@ -154,7 +216,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         <div className="pdp-info">
           <div className="pdp-title-row">
             <h1>{product.title}</h1>
-            <p className="pdp-price">{formatPrice(activeSize.priceValue)}</p>
+            <p className="pdp-price">{formatPrice(unitPrice)}</p>
           </div>
 
           <div className="pdp-sub-row">
@@ -192,7 +254,37 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             </div>
           </div>
 
-          {/* Quantity stepper + wide WhatsApp CTA */}
+          {availableAddons.length > 0 && (
+            <div className="pdp-addon-block">
+              <p className="pdp-label">
+                {isRu ? "ДОПОЛНИТЕЛЬНО" : isEn ? "ADD-ONS (OPTIONAL)" : "ADD-ON (OPSIONAL)"}
+              </p>
+              <div className="pdp-addon-list" role="group" aria-label="Add-Ons">
+                {availableAddons.map((addon) => {
+                  const isSelected = selectedAddonIds.includes(addon.id);
+                  return (
+                    <button
+                      key={addon.id}
+                      type="button"
+                      className={`pdp-addon-item${isSelected ? " is-active" : ""}`}
+                      onClick={() => toggleAddon(addon.id)}
+                      aria-pressed={isSelected}
+                    >
+                      <span className="pdp-addon-check" aria-hidden="true">
+                        {isSelected ? "✓" : "+"}
+                      </span>
+                      <span className="pdp-addon-name">{addon.label}</span>
+                      <span className="pdp-addon-price">
+                        +{formatPrice(addon.priceValue)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Quantity stepper + WhatsApp CTA */}
           <div className="pdp-action-row">
             <div
               className="pdp-qty"
@@ -261,13 +353,103 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
 
       <div className="pdp-divider pdp-divider-wide" />
 
-      {/* About section below divider */}
       <section className="pdp-about">
         <h2>
           {isRu ? `О товаре ${product.title}` : isEn ? `About ${product.title}` : `Tentang ${product.title}`}
         </h2>
         <p>{product.desc}</p>
       </section>
+
+      {/* Magnifier Lightbox Modal (<dialog> native): slider 1x..4x + drag to pan */}
+      <dialog
+        ref={zoomDialogRef}
+        className="product-dialog zoom-dialog"
+        aria-label={product.title}
+        onClick={(e) => {
+          if (e.target === zoomDialogRef.current) closeMagnifier();
+        }}
+      >
+        <div className="zoom-modal">
+          <div className="zoom-toolbar">
+            <strong>{product.title}</strong>
+            <div className="zoom-controls">
+              <button
+                type="button"
+                className="zoom-step-btn"
+                onClick={() =>
+                  setZoomLevel((z) => Math.max(1, Number((z - 0.5).toFixed(2))))
+                }
+                aria-label="Zoom out"
+              >
+                &minus;
+              </button>
+              <input
+                type="range"
+                min={1}
+                max={4}
+                step={0.1}
+                value={zoomLevel}
+                onChange={(e) => setZoomLevel(Number(e.target.value))}
+                aria-label="Zoom level"
+              />
+              <button
+                type="button"
+                className="zoom-step-btn"
+                onClick={() =>
+                  setZoomLevel((z) => Math.min(4, Number((z + 0.5).toFixed(2))))
+                }
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+              <span className="zoom-readout">{zoomLevel.toFixed(1)}&times;</span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setZoomLevel(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+              >
+                Reset
+              </button>
+            </div>
+            <button
+              type="button"
+              className="zoom-close-btn"
+              onClick={closeMagnifier}
+              aria-label="Close zoom"
+            >
+              &times;
+            </button>
+          </div>
+
+          <div
+            className={`zoom-stage${dragging ? " is-dragging" : ""}`}
+            onPointerDown={handlePanStart}
+            onPointerMove={handlePanMove}
+            onPointerUp={handlePanEnd}
+            onPointerCancel={handlePanEnd}
+          >
+            <img
+              src={activePhoto}
+              alt={product.alt}
+              draggable={false}
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomLevel})`,
+              }}
+            />
+          </div>
+
+          <p className="zoom-hint">
+            {isRu
+              ? "Перетащите фото, чтобы осмотреть детали"
+              : isEn
+                ? "Drag photo to pan around · Adjust slider to zoom"
+                : "Geser foto untuk melihat detail · Atur slider untuk ukuran zoom"}
+          </p>
+        </div>
+      </dialog>
     </div>
   );
 }

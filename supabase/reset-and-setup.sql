@@ -48,6 +48,7 @@ create table public.products (
   gallery text[] not null default '{}',
   alt text not null,
   sizes jsonb not null default '[]'::jsonb,
+  addons jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 

@@ -20,6 +20,12 @@ export interface ProductSize {
   dimensi: string;
 }
 
+export interface ProductAddon {
+  id: string;
+  label: string;
+  priceValue: number;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -39,6 +45,7 @@ export interface Product {
   gallery: string[];
   alt: string;
   sizes: ProductSize[];
+  addons?: ProductAddon[];
 }
 
 export interface CategoryInfo {

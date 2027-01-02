@@ -12,6 +12,7 @@ import {
   type CategorySlug,
   type CollectionTile,
   type Product,
+  type ProductAddon,
 } from "@/data/products";
 import { supabase } from "@/lib/supabase";
 import { ImageCropModal } from "./ImageCropModal";
@@ -146,6 +147,7 @@ interface DbProductRow {
   gallery: string[];
   alt: string;
   sizes: Product["sizes"];
+  addons?: ProductAddon[] | null;
 }
 
 function rowToProduct(row: DbProductRow): Product {
@@ -168,6 +170,7 @@ function rowToProduct(row: DbProductRow): Product {
     gallery: row.gallery || [row.image],
     alt: row.alt,
     sizes: row.sizes || [],
+    addons: Array.isArray(row.addons) ? row.addons : [],
   };
 }
 
@@ -191,6 +194,7 @@ function productToRow(p: Product): DbProductRow {
     gallery: p.gallery,
     alt: p.alt,
     sizes: p.sizes,
+    addons: p.addons || [],
   };
 }
 
@@ -203,10 +207,15 @@ interface ProductFormState {
   priceSmall: string;
   priceMedium: string;
   priceLarge: string;
+  dimensiSmall: string;
+  dimensiMedium: string;
+  dimensiLarge: string;
   leadTime: string;
+  note: string;
   desc: string;
   image: string;
   gallery: string[];
+  addons: ProductAddon[];
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -218,10 +227,15 @@ const EMPTY_FORM: ProductFormState = {
   priceSmall: "850000",
   priceMedium: "1100000",
   priceLarge: "1450000",
+  dimensiSmall: "Ø 35 × T 40 cm",
+  dimensiMedium: "Ø 45 × T 55 cm",
+  dimensiLarge: "Ø 60 × T 70 cm",
   leadTime: "Pre-Order: 2–4 Minggu",
+  note: "*Tersedia opsi custom ukuran",
   desc: "",
   image: "/images/lamp-pendant.jpg",
   gallery: ["/images/lamp-pendant.jpg"],
+  addons: [],
 };
 
 const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
@@ -270,6 +284,9 @@ export function AdminDashboard() {
   const [catFilter, setCatFilter] = useState<string>("semua");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [previewSizeKey, setPreviewSizeKey] = useState<"small" | "medium" | "large">("medium");
+  const [previewMode, setPreviewMode] = useState<"detail" | "card">("detail");
+  const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
   const [catForm, setCatForm] = useState<CategoryFormState>(EMPTY_CAT_FORM);
   const [catUploadStatus, setCatUploadStatus] = useState("");
@@ -760,6 +777,9 @@ export function AdminDashboard() {
   const openNewProduct = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setPreviewSizeKey("medium");
+    setPreviewMode("detail");
+    setPreviewAddonIds([]);
     setUploadError("");
     setUploadStatus("");
     dialogRef.current?.showModal();
@@ -767,6 +787,9 @@ export function AdminDashboard() {
 
   const openEditProduct = (p: Product) => {
     setEditingId(p.id);
+    setPreviewSizeKey("medium");
+    setPreviewMode("detail");
+    setPreviewAddonIds([]);
     setUploadError("");
     setUploadStatus("");
     setForm({
@@ -778,12 +801,49 @@ export function AdminDashboard() {
       priceSmall: String(p.sizes[0]?.priceValue ?? 0),
       priceMedium: String(p.sizes[1]?.priceValue ?? 0),
       priceLarge: String(p.sizes[2]?.priceValue ?? 0),
+      dimensiSmall: p.sizes[0]?.dimensi || "Custom Small",
+      dimensiMedium: p.sizes[1]?.dimensi || p.dimensi || "Custom Medium",
+      dimensiLarge: p.sizes[2]?.dimensi || "Custom Large",
       leadTime: p.leadTime,
+      note: p.note || "*Tersedia opsi custom ukuran",
       desc: p.desc,
       image: p.image,
       gallery: p.gallery.length ? p.gallery : [p.image],
+      addons: Array.isArray(p.addons) ? p.addons.map((a) => ({ ...a })) : [],
     });
     dialogRef.current?.showModal();
+  };
+
+  const addAddonRow = () => {
+    const id = `addon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setForm((prev) => ({
+      ...prev,
+      addons: [...prev.addons, { id, label: "", priceValue: 0 }],
+    }));
+  };
+
+  const updateAddonRow = (
+    id: string,
+    patch: Partial<Pick<ProductAddon, "label" | "priceValue">>
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      addons: prev.addons.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+  };
+
+  const removeAddonRow = (id: string) => {
+    setForm((prev) => ({
+      ...prev,
+      addons: prev.addons.filter((a) => a.id !== id),
+    }));
+    setPreviewAddonIds((prev) => prev.filter((x) => x !== id));
+  };
+
+  const togglePreviewAddon = (id: string) => {
+    setPreviewAddonIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   };
 
   const handleSaveProduct = async (e: FormEvent<HTMLFormElement>) => {
@@ -798,6 +858,10 @@ export function AdminDashboard() {
     const pSmall = Math.max(0, Number(form.priceSmall) || 0);
     const pMed = Math.max(0, Number(form.priceMedium) || 0);
     const pLarge = Math.max(0, Number(form.priceLarge) || 0);
+
+    const dimSmall = form.dimensiSmall.trim() || "Custom Small";
+    const dimMed = form.dimensiMedium.trim() || "Custom Medium";
+    const dimLarge = form.dimensiLarge.trim() || "Custom Large";
 
     const slug =
       editingId ||
@@ -822,9 +886,9 @@ export function AdminDashboard() {
         .map((m) => m.trim())
         .filter(Boolean),
       price: formatRupiah(pMed),
-      dimensi: "Custom",
+      dimensi: form.dimensiMedium.trim() || form.dimensiSmall.trim() || form.dimensiLarge.trim() || "Custom",
       leadTime: form.leadTime.trim() || "Pre-Order: 2–4 Minggu",
-      note: "*Tersedia opsi custom ukuran",
+      note: form.note.trim() || "*Tersedia opsi custom ukuran",
       desc:
         form.desc.trim() ||
         "Produk custom buatan workshop Sawah Interior, Kerobokan, Bali.",
@@ -835,17 +899,39 @@ export function AdminDashboard() {
           : [form.image.trim() || "/images/decor.jpg"],
       alt: form.title.trim(),
       sizes: [
-        { key: "small", label: "Small", priceValue: pSmall, dimensi: "Custom Small" },
-        { key: "medium", label: "Medium", priceValue: pMed, dimensi: "Custom Medium" },
-        { key: "large", label: "Large", priceValue: pLarge, dimensi: "Custom Large" },
+        { key: "small", label: "Small", priceValue: pSmall, dimensi: dimSmall },
+        { key: "medium", label: "Medium", priceValue: pMed, dimensi: dimMed },
+        { key: "large", label: "Large", priceValue: pLarge, dimensi: dimLarge },
       ],
+      addons: form.addons
+        .map((a) => ({
+          id: a.id,
+          label: a.label.trim(),
+          priceValue: Math.max(0, Number(a.priceValue) || 0),
+        }))
+        .filter((a) => a.label.length > 0),
     };
 
     if (dbMode === "supabase" && supabase) {
-      const { error } = await supabase.from("products").upsert(productToRow(built));
+      const row = productToRow(built);
+      const { error } = await supabase.from("products").upsert(row);
       if (error) {
-        showToast(`Error Supabase: ${error.message}`);
-        return;
+        if (error.message.includes("addons")) {
+          const { addons: _omit, ...rowWithoutAddons } = row;
+          const retry = await supabase.from("products").upsert(rowWithoutAddons);
+          if (retry.error) {
+            showToast(`Error Supabase: ${retry.error.message}`);
+            return;
+          }
+          showToast(
+            isEn
+              ? "Saved (run SQL migration to persist add-ons in Supabase)"
+              : "Tersimpan (jalankan SQL kolom addons di Supabase agar add-on tersimpan di DB)"
+          );
+        } else {
+          showToast(`Error Supabase: ${error.message}`);
+          return;
+        }
       }
     }
 
@@ -1479,7 +1565,7 @@ export function AdminDashboard() {
       {/* Native <dialog> Add/Edit Product Modal */}
       <dialog
         ref={dialogRef}
-        className="product-dialog admin-dialog"
+        className="product-dialog admin-dialog admin-product-dialog"
         aria-labelledby="admin-dialog-title"
         onClick={(e) => {
           if (e.target === dialogRef.current) dialogRef.current?.close();
@@ -1506,208 +1592,543 @@ export function AdminDashboard() {
             </button>
           </div>
 
-          <div className="admin-form-grid">
-            <label className="field">
-              <span>{isEn ? "Product Name" : "Nama Produk"}</span>
-              <input
-                required
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
-            </label>
+          <div className="admin-product-layout">
+            {/* Left column: Form inputs */}
+            <div className="admin-product-fields">
+              <div className="admin-form-grid">
+                <label className="field">
+                  <span>{isEn ? "Product Name" : "Nama Produk"}</span>
+                  <input
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    placeholder={isEn ? "e.g. Rattan Pendant Lamp" : "Contoh: Lampu Gantung Rotan"}
+                  />
+                </label>
 
-            <label className="field">
-              <span>{isEn ? "Material" : "Material"}</span>
-              <input
-                required
-                value={form.shortMaterial}
-                onChange={(e) =>
-                  setForm({ ...form, shortMaterial: e.target.value })
-                }
-                placeholder="Kayu, Rotan, Linen"
-              />
-            </label>
+                <label className="field">
+                  <span>{isEn ? "Material" : "Material"}</span>
+                  <input
+                    required
+                    value={form.shortMaterial}
+                    onChange={(e) =>
+                      setForm({ ...form, shortMaterial: e.target.value })
+                    }
+                    placeholder="Kayu, Rotan, Linen"
+                  />
+                </label>
 
-            <label className="field">
-              <span>{isEn ? "Category" : "Kategori"}</span>
-              <select
-                value={form.category}
-                onChange={(e) => {
-                  const nextCat = e.target.value as CategorySlug;
-                  const info =
-                    CATEGORY_CARDS.find((c) => c.key === nextCat) ||
-                    CATEGORY_CARDS[0];
-                  setForm({
-                    ...form,
-                    category: nextCat,
-                    subcategory:
-                      info.subcategories[1]?.key || info.subcategories[0].key,
-                  });
-                }}
-              >
-                {CATEGORY_CARDS.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <label className="field">
+                  <span>{isEn ? "Category" : "Kategori"}</span>
+                  <select
+                    value={form.category}
+                    onChange={(e) => {
+                      const nextCat = e.target.value as CategorySlug;
+                      const list = categories.length ? categories : CATEGORY_CARDS;
+                      const info =
+                        list.find((c) => c.key === nextCat) || list[0];
+                      setForm({
+                        ...form,
+                        category: nextCat,
+                        subcategory:
+                          info.subcategories[1]?.key || info.subcategories[0]?.key || "semua",
+                      });
+                    }}
+                  >
+                    {(categories.length ? categories : CATEGORY_CARDS).map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <label className="field">
-              <span>{isEn ? "Sub-Category" : "Sub-Kategori"}</span>
-              <select
-                value={form.subcategory}
-                onChange={(e) =>
-                  setForm({ ...form, subcategory: e.target.value })
-                }
-              >
-                {activeCategoryObj.subcategories
-                  .filter((s) => s.key !== "semua")
-                  .map((s) => (
-                    <option key={s.key} value={s.key}>
-                      {s.label}
-                    </option>
-                  ))}
-              </select>
-            </label>
+                <label className="field">
+                  <span>{isEn ? "Sub-Category" : "Sub-Kategori"}</span>
+                  <select
+                    value={form.subcategory}
+                    onChange={(e) =>
+                      setForm({ ...form, subcategory: e.target.value })
+                    }
+                  >
+                    {activeCategoryObj.subcategories
+                      .filter((s) => s.key !== "semua")
+                      .map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {s.label}
+                        </option>
+                      ))}
+                  </select>
+                </label>
 
-            <label className="field">
-              <span>Price Small (Rp)</span>
-              <input
-                type="number"
-                required
-                value={form.priceSmall}
-                onChange={(e) =>
-                  setForm({ ...form, priceSmall: e.target.value })
-                }
-              />
-            </label>
+                <label className="field">
+                  <span>{isEn ? "Lead Time" : "Estimasi Pre-Order"}</span>
+                  <input
+                    value={form.leadTime}
+                    onChange={(e) => setForm({ ...form, leadTime: e.target.value })}
+                    placeholder="Pre-Order: 2–4 Minggu"
+                  />
+                </label>
 
-            <label className="field">
-              <span>Price Medium (Rp)</span>
-              <input
-                type="number"
-                required
-                value={form.priceMedium}
-                onChange={(e) =>
-                  setForm({ ...form, priceMedium: e.target.value })
-                }
-              />
-            </label>
+                <label className="field">
+                  <span>{isEn ? "Custom Note" : "Catatan Kustom"}</span>
+                  <input
+                    value={form.note}
+                    onChange={(e) => setForm({ ...form, note: e.target.value })}
+                    placeholder="*Tersedia opsi custom ukuran"
+                  />
+                </label>
+              </div>
 
-            <label className="field">
-              <span>Price Large (Rp)</span>
-              <input
-                type="number"
-                required
-                value={form.priceLarge}
-                onChange={(e) =>
-                  setForm({ ...form, priceLarge: e.target.value })
-                }
-              />
-            </label>
+              {/* Size & Price Matrix (Small, Medium, Large) */}
+              <div className="admin-sizes-box">
+                <span className="admin-sizes-heading">
+                  {isEn
+                    ? "Sizes, Dimensions & Prices (Small / Medium / Large)"
+                    : "Ukuran, Dimensi & Harga (Small / Medium / Large)"}
+                </span>
 
-            <label className="field">
-              <span>{isEn ? "Lead Time" : "Estimasi Pre-Order"}</span>
-              <input
-                value={form.leadTime}
-                onChange={(e) => setForm({ ...form, leadTime: e.target.value })}
-              />
-            </label>
-          </div>
+                <div className="admin-size-row">
+                  <span className="admin-size-badge">Small</span>
+                  <label className="field">
+                    <span>{isEn ? "Price (Rp)" : "Harga (Rp)"}</span>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={form.priceSmall}
+                      onChange={(e) =>
+                        setForm({ ...form, priceSmall: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{isEn ? "Dimensions (cm)" : "Ukuran / Dimensi"}</span>
+                    <input
+                      required
+                      value={form.dimensiSmall}
+                      onChange={(e) =>
+                        setForm({ ...form, dimensiSmall: e.target.value })
+                      }
+                      placeholder="Ø 35 × T 40 cm"
+                    />
+                  </label>
+                </div>
 
-          <div className="field">
-            <span>
-              {isEn
-                ? "Thumbnail & Gallery (Max 1 MB · Auto WebP)"
-                : "Thumbnail & Galeri (Maks 1 MB · Otomatis WebP)"}
-            </span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleImageUpload}
-              disabled={uploading}
-              className="admin-file-input"
-            />
-            {uploadError && (
-              <p className="admin-upload-error" role="alert">
-                {uploadError}
-              </p>
-            )}
-            {uploadStatus && (
-              <p className="admin-upload-ok" role="status">
-                {uploadStatus}
-              </p>
-            )}
+                <div className="admin-size-row">
+                  <span className="admin-size-badge">Medium</span>
+                  <label className="field">
+                    <span>{isEn ? "Price (Rp)" : "Harga (Rp)"}</span>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={form.priceMedium}
+                      onChange={(e) =>
+                        setForm({ ...form, priceMedium: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{isEn ? "Dimensions (cm)" : "Ukuran / Dimensi"}</span>
+                    <input
+                      required
+                      value={form.dimensiMedium}
+                      onChange={(e) =>
+                        setForm({ ...form, dimensiMedium: e.target.value })
+                      }
+                      placeholder="Ø 45 × T 55 cm"
+                    />
+                  </label>
+                </div>
 
-            {/* Thumbnail manager grid */}
-            {form.gallery.length > 0 && (
-              <div className="admin-thumb-grid">
-                {form.gallery.map((src, idx) => {
-                  const isMain = src === form.image;
-                  return (
-                    <div
-                      key={`${src.slice(0, 40)}-${idx}`}
-                      className={`admin-thumb-item${isMain ? " is-main" : ""}`}
-                    >
-                      <img src={src} alt={`Foto ${idx + 1}`} />
-                      <button
-                        type="button"
-                        className="admin-thumb-remove"
-                        onClick={() => removeGalleryImage(src)}
-                        aria-label={isEn ? "Remove photo" : "Hapus foto"}
-                      >
-                        &times;
-                      </button>
-                      {isMain ? (
-                        <span className="admin-thumb-badge">Thumbnail</span>
-                      ) : (
+                <div className="admin-size-row">
+                  <span className="admin-size-badge">Large</span>
+                  <label className="field">
+                    <span>{isEn ? "Price (Rp)" : "Harga (Rp)"}</span>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={form.priceLarge}
+                      onChange={(e) =>
+                        setForm({ ...form, priceLarge: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{isEn ? "Dimensions (cm)" : "Ukuran / Dimensi"}</span>
+                    <input
+                      required
+                      value={form.dimensiLarge}
+                      onChange={(e) =>
+                        setForm({ ...form, dimensiLarge: e.target.value })
+                      }
+                      placeholder="Ø 60 × T 70 cm"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Custom Add-Ons Editor */}
+              <div className="admin-addons-box">
+                <div className="admin-addons-head">
+                  <span className="admin-sizes-heading">
+                    {isEn ? "Add-Ons (Optional · Customizable)" : "Add-On Tambahan (Opsional · Bisa Diedit)"}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost admin-addon-add-btn"
+                    onClick={addAddonRow}
+                  >
+                    + {isEn ? "Add Add-On" : "Tambah Add-On"}
+                  </button>
+                </div>
+
+                {form.addons.length === 0 ? (
+                  <p className="admin-addons-empty">
+                    {isEn
+                      ? "No add-ons yet. Click + Add Add-On to create custom options (e.g. Brass Cable & Fitting, Extra Linen Cushion)."
+                      : "Belum ada add-on. Klik + Tambah Add-On untuk membuat opsi tambahan sendiri (mis. Fitting & Kabel Kuningan, Bantalan Extra)."}
+                  </p>
+                ) : (
+                  <div className="admin-addons-list">
+                    {form.addons.map((addon, idx) => (
+                      <div key={addon.id} className="admin-addon-row">
+                        <label className="field">
+                          <span>
+                            {isEn ? `Add-On #${idx + 1}` : `Nama Add-On #${idx + 1}`}
+                          </span>
+                          <input
+                            value={addon.label}
+                            onChange={(e) =>
+                              updateAddonRow(addon.id, { label: e.target.value })
+                            }
+                            placeholder={
+                              isEn
+                                ? "e.g. Brass Fitting & Cable"
+                                : "Contoh: Kabel & Fitting Kuningan"
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>{isEn ? "Extra Price (Rp)" : "Harga Tambahan (Rp)"}</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={addon.priceValue}
+                            onChange={(e) =>
+                              updateAddonRow(addon.id, {
+                                priceValue: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                          />
+                        </label>
                         <button
                           type="button"
-                          className="admin-thumb-set"
-                          onClick={() => setAsThumbnail(src)}
+                          className="admin-addon-remove"
+                          onClick={() => removeAddonRow(addon.id)}
+                          aria-label={isEn ? "Remove add-on" : "Hapus add-on"}
+                          title={isEn ? "Remove add-on" : "Hapus add-on"}
                         >
-                          {isEn ? "Set Main" : "Jadikan Utama"}
+                          &times;
                         </button>
-                      )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="field">
+                <span>
+                  {isEn
+                    ? "Thumbnail & Gallery (Max 1 MB · Auto WebP)"
+                    : "Thumbnail & Galeri (Maks 1 MB · Otomatis WebP)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  disabled={uploading}
+                  className="admin-file-input"
+                />
+                {uploadError && (
+                  <p className="admin-upload-error" role="alert">
+                    {uploadError}
+                  </p>
+                )}
+                {uploadStatus && (
+                  <p className="admin-upload-ok" role="status">
+                    {uploadStatus}
+                  </p>
+                )}
+
+                {form.gallery.length > 0 && (
+                  <div className="admin-thumb-grid">
+                    {form.gallery.map((src, idx) => {
+                      const isMain = src === form.image;
+                      return (
+                        <div
+                          key={`${src.slice(0, 40)}-${idx}`}
+                          className={`admin-thumb-item${isMain ? " is-main" : ""}`}
+                        >
+                          <img src={src} alt={`Foto ${idx + 1}`} />
+                          <button
+                            type="button"
+                            className="admin-thumb-remove"
+                            onClick={() => removeGalleryImage(src)}
+                            aria-label={isEn ? "Remove photo" : "Hapus foto"}
+                          >
+                            &times;
+                          </button>
+                          {isMain ? (
+                            <span className="admin-thumb-badge">Thumbnail</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="admin-thumb-set"
+                              onClick={() => setAsThumbnail(src)}
+                            >
+                              {isEn ? "Set Main" : "Jadikan Utama"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="admin-url-add">
+                  <input
+                    value={newImgUrl}
+                    onChange={(e) => setNewImgUrl(e.target.value)}
+                    placeholder={
+                      isEn
+                        ? "Or paste image URL / path…"
+                        : "Atau tempel URL / path foto…"
+                    }
+                    aria-label="Add image URL"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      addGalleryImage(newImgUrl);
+                      setNewImgUrl("");
+                    }}
+                  >
+                    {isEn ? "Add" : "Tambah"}
+                  </button>
+                </div>
+              </div>
+
+              <label className="field">
+                <span>{isEn ? "Description" : "Deskripsi"}</span>
+                <textarea
+                  rows={3}
+                  value={form.desc}
+                  onChange={(e) => setForm({ ...form, desc: e.target.value })}
+                  placeholder={
+                    isEn
+                      ? "Describe craftsmanship, finish, and suitable spaces..."
+                      : "Jelaskan detail pengerjaan, finishing, dan penempatan ruang..."
+                  }
+                />
+              </label>
+            </div>
+
+            {/* Right column: Live Product Preview */}
+            <aside className="admin-product-preview" aria-label="Live Product Preview">
+              <div className="admin-preview-head">
+                <span className="admin-preview-label">
+                  {isEn ? "Live Preview" : "Pratinjau Tampilan"}
+                </span>
+                <div className="admin-preview-tabs">
+                  <button
+                    type="button"
+                    className={`admin-preview-tab${previewMode === "detail" ? " is-active" : ""}`}
+                    onClick={() => setPreviewMode("detail")}
+                  >
+                    {isEn ? "Detail Page" : "Detail Produk"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`admin-preview-tab${previewMode === "card" ? " is-active" : ""}`}
+                    onClick={() => setPreviewMode("card")}
+                  >
+                    {isEn ? "Catalog Card" : "Kartu Katalog"}
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const subObj =
+                  activeCategoryObj.subcategories.find(
+                    (s) => s.key === form.subcategory
+                  ) || activeCategoryObj.subcategories[0];
+                const previewImg =
+                  form.image.trim() || form.gallery[0] || "/images/decor.jpg";
+                const previewSizes = [
+                  {
+                    key: "small" as const,
+                    label: "Small",
+                    price: Math.max(0, Number(form.priceSmall) || 0),
+                    dimensi: form.dimensiSmall.trim() || "Custom Small",
+                  },
+                  {
+                    key: "medium" as const,
+                    label: "Medium",
+                    price: Math.max(0, Number(form.priceMedium) || 0),
+                    dimensi: form.dimensiMedium.trim() || "Custom Medium",
+                  },
+                  {
+                    key: "large" as const,
+                    label: "Large",
+                    price: Math.max(0, Number(form.priceLarge) || 0),
+                    dimensi: form.dimensiLarge.trim() || "Custom Large",
+                  },
+                ];
+                const activePreviewSize =
+                  previewSizes.find((s) => s.key === previewSizeKey) ||
+                  previewSizes[1];
+                const validAddons = form.addons.filter((a) => a.label.trim().length > 0);
+                const selectedAddonTotal = validAddons
+                  .filter((a) => previewAddonIds.includes(a.id))
+                  .reduce((sum, a) => sum + (Number(a.priceValue) || 0), 0);
+                const previewTotal = activePreviewSize.price + selectedAddonTotal;
+
+                if (previewMode === "card") {
+                  return (
+                    <div className="admin-preview-card-wrap">
+                      <div className="admin-preview-catalog-card">
+                        <div className="admin-preview-card-media">
+                          <img src={previewImg} alt={form.title || "Preview"} />
+                        </div>
+                        <div className="admin-preview-card-body">
+                          <span className="admin-preview-eyebrow">
+                            {activeCategoryObj.label} · {subObj?.label || ""}
+                          </span>
+                          <h4>
+                            {form.title.trim() ||
+                              (isEn ? "Product Name" : "Nama Produk")}
+                          </h4>
+                          <p className="admin-preview-mat">
+                            {form.shortMaterial.trim() || "Kayu & Rotan"}
+                          </p>
+                          <div className="admin-preview-card-foot">
+                            <strong>{formatRupiah(previewSizes[1].price)}</strong>
+                            <span>{previewSizes[1].dimensi}</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   );
-                })}
-              </div>
-            )}
-
-            <div className="admin-url-add">
-              <input
-                value={newImgUrl}
-                onChange={(e) => setNewImgUrl(e.target.value)}
-                placeholder={
-                  isEn
-                    ? "Or paste image URL / path…"
-                    : "Atau tempel URL / path foto…"
                 }
-                aria-label="Add image URL"
-              />
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  addGalleryImage(newImgUrl);
-                  setNewImgUrl("");
-                }}
-              >
-                {isEn ? "Add" : "Tambah"}
-              </button>
-            </div>
-          </div>
 
-          <label className="field">
-            <span>{isEn ? "Description" : "Deskripsi"}</span>
-            <textarea
-              rows={3}
-              value={form.desc}
-              onChange={(e) => setForm({ ...form, desc: e.target.value })}
-            />
-          </label>
+                return (
+                  <div className="admin-preview-detail">
+                    <div className="admin-preview-media">
+                      <img src={previewImg} alt={form.title || "Preview"} />
+                    </div>
+                    {form.gallery.length > 1 && (
+                      <div className="admin-preview-thumbs">
+                        {form.gallery.slice(0, 5).map((src, i) => (
+                          <button
+                            key={`${src.slice(0, 24)}-${i}`}
+                            type="button"
+                            className={`admin-preview-thumb${src === previewImg ? " is-active" : ""}`}
+                            onClick={() => setAsThumbnail(src)}
+                          >
+                            <img src={src} alt={`Thumb ${i + 1}`} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="admin-preview-info">
+                      <span className="admin-preview-eyebrow">
+                        {activeCategoryObj.label} · {subObj?.label || ""}
+                      </span>
+                      <h3>
+                        {form.title.trim() ||
+                          (isEn ? "Product Name" : "Nama Produk")}
+                      </h3>
+                      <p className="admin-preview-price">
+                        {formatRupiah(previewTotal)}
+                      </p>
+
+                      <div className="admin-preview-size-group">
+                        <span className="admin-preview-size-label">
+                          {isEn ? "Select Size" : "Pilih Ukuran"}
+                        </span>
+                        <div className="admin-preview-size-pills">
+                          {previewSizes.map((sz) => (
+                            <button
+                              key={sz.key}
+                              type="button"
+                              className={`admin-preview-size-pill${sz.key === previewSizeKey ? " is-active" : ""}`}
+                              onClick={() => setPreviewSizeKey(sz.key)}
+                            >
+                              {sz.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {validAddons.length > 0 && (
+                        <div className="admin-preview-size-group">
+                          <span className="admin-preview-size-label">
+                            {isEn ? "Add-Ons" : "Add-On"}
+                          </span>
+                          <div className="admin-preview-addons">
+                            {validAddons.map((addon) => {
+                              const active = previewAddonIds.includes(addon.id);
+                              return (
+                                <button
+                                  key={addon.id}
+                                  type="button"
+                                  className={`admin-preview-addon-chip${active ? " is-active" : ""}`}
+                                  onClick={() => togglePreviewAddon(addon.id)}
+                                >
+                                  <span>{addon.label}</span>
+                                  <strong>+{formatRupiah(Number(addon.priceValue) || 0)}</strong>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <dl className="admin-preview-specs">
+                        <div>
+                          <dt>{isEn ? "Dimensions" : "Dimensi"}</dt>
+                          <dd>{activePreviewSize.dimensi}</dd>
+                        </div>
+                        <div>
+                          <dt>{isEn ? "Material" : "Material"}</dt>
+                          <dd>{form.shortMaterial.trim() || "—"}</dd>
+                        </div>
+                        <div>
+                          <dt>{isEn ? "Lead Time" : "Estimasi"}</dt>
+                          <dd>{form.leadTime.trim() || "Pre-Order: 2–4 Minggu"}</dd>
+                        </div>
+                      </dl>
+
+                      <p className="admin-preview-desc">
+                        {form.desc.trim() ||
+                          (isEn
+                            ? "Custom piece crafted at Sawah Interior workshop, Kerobokan, Bali."
+                            : "Produk custom buatan workshop Sawah Interior, Kerobokan, Bali.")}
+                      </p>
+                      {form.note.trim() && (
+                        <p className="admin-preview-note">{form.note.trim()}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </aside>
+          </div>
 
           <div className="admin-form-actions">
             <button
