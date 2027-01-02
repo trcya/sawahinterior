@@ -86,7 +86,8 @@ export function CategoryView({ category, products, mode = "category" }: Category
   });
 
   // Group products by sub-category so each gets its own named row
-  const groups = liveCategory.subcategories
+  const knownKeys = new Set(liveCategory.subcategories.map((s) => s.key));
+  const matchedGroups = liveCategory.subcategories
     .filter((sub) => sub.key !== "semua")
     .filter((sub) => activeSub === "semua" || sub.key === activeSub)
     .map((sub) => ({
@@ -94,6 +95,19 @@ export function CategoryView({ category, products, mode = "category" }: Category
       items: visibleProducts.filter((p) => p.subcategory === sub.key),
     }))
     .filter((g) => g.items.length > 0);
+
+  const uncategorizedItems = visibleProducts.filter((p) => !knownKeys.has(p.subcategory));
+  const groups =
+    uncategorizedItems.length > 0
+      ? [
+          ...matchedGroups,
+          {
+            key: "lainnya",
+            label: uncategorizedItems[0]?.subcategoryLabel || (isEn ? "Other" : "Lainnya"),
+            items: uncategorizedItems,
+          },
+        ]
+      : matchedGroups;
 
   return (
     <>
