@@ -94,6 +94,23 @@ create policy "Authenticated manage site_settings"
     and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
   );
 
+-- Seed 8 kartu kategori Landing Page ke site_settings (jika belum ada)
+insert into public.site_settings (key, value)
+values (
+  'collection_tiles',
+  '[
+    {"id":"pendant-lamp","group":"lighting","title":"PENDANT LAMP","href":"/kategori/lampu?sub=lampu-gantung","image":"/images/lamp-pendant.jpg","imagePosition":"50% 50%","subcategories":[{"key":"lampu-gantung","label":"Lampu Gantung"}]},
+    {"id":"table-lamp","group":"lighting","title":"TABLE LAMP","href":"/kategori/lampu?sub=lampu-meja","image":"/images/decor.jpg","imagePosition":"50% 50%","subcategories":[{"key":"lampu-meja","label":"Lampu Meja"}]},
+    {"id":"standing-lamp","group":"lighting","title":"STANDING LAMP","href":"/kategori/lampu?sub=lampu-lantai","image":"/images/decor.jpg","imagePosition":"50% 50%","subcategories":[{"key":"lampu-lantai","label":"Lampu Lantai"}]},
+    {"id":"wall-lamp","group":"lighting","title":"WALL LAMP","href":"/kategori/lampu?sub=lampu-dinding","image":"/images/decor.jpg","imagePosition":"50% 50%","subcategories":[{"key":"lampu-dinding","label":"Lampu Dinding"}]},
+    {"id":"object-table","group":"object","title":"TABLE","href":"/kategori/meja","image":"/images/table.jpg","imagePosition":"50% 50%","subcategories":[{"key":"meja-makan","label":"Meja Makan"},{"key":"meja-kopi","label":"Meja Kopi"}]},
+    {"id":"object-chair","group":"object","title":"CHAIR","href":"/kategori/kursi","image":"/images/chair.jpg","imagePosition":"50% 50%","subcategories":[{"key":"kursi-santai","label":"Kursi Santai"},{"key":"sofa","label":"Sofa Linen"}]},
+    {"id":"object-mirror","group":"object","title":"MIRROR","href":"/kategori/mirror","image":"/images/cabinet.jpg","imagePosition":"50% 50%","subcategories":[{"key":"cermin","label":"Cermin"}]},
+    {"id":"object-wall-decor","group":"object","title":"WALL DECOR","href":"/kategori/wall-decor","image":"/images/hero.jpg","imagePosition":"50% 50%","subcategories":[{"key":"hiasan-dinding","label":"Hiasan Dinding"}]}
+  ]'::jsonb
+)
+on conflict (key) do nothing;
+
 -- 4. Perketat RLS tabel & Storage agar hanya email admin resmi yang bisa ubah/hapus data
 drop policy if exists "Authenticated manage categories" on public.categories;
 create policy "Authenticated manage categories"
