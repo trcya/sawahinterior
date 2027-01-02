@@ -18,7 +18,9 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const isRu = lang === "ru";
 
   const [selectedImage, setSelectedImage] = useState(0);
-  const [sizeIndex, setSizeIndex] = useState(1); // Default: Medium
+  const [sizeIndex, setSizeIndex] = useState(
+    product.sizes.length <= 1 ? 0 : 1
+  ); // Default: Medium (or index 0 if single size)
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");

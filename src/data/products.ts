@@ -14,8 +14,8 @@ export interface SubcategoryOption {
 }
 
 export interface ProductSize {
-  key: "small" | "medium" | "large";
-  label: "Small" | "Medium" | "Large";
+  key: "small" | "medium" | "large" | "standard";
+  label: string;
   priceValue: number;
   dimensi: string;
 }

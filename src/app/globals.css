@@ -1245,6 +1245,8 @@ p {
   width: 100%;
   aspect-ratio: 4 / 5;
   object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .card-body {
@@ -1617,6 +1619,8 @@ p {
   width: 100%;
   aspect-ratio: 5 / 4;
   object-fit: cover;
+  object-position: center;
+  display: block;
   filter: none;
   transform: scale(1);
   transition: transform 0.25s ease-out;
@@ -2443,6 +2447,10 @@ p {
   grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 0.65rem;
   align-items: end;
+}
+
+.admin-size-row.admin-size-row-single {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr);
 }
 
 .admin-size-badge {

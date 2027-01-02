@@ -6,10 +6,24 @@ import {
   DEFAULT_COLLECTION_TILES,
   type CollectionTile,
 } from "@/data/products";
+import { STORAGE_KEY_TILES } from "@/lib/catalogSync";
+import { supabase } from "@/lib/supabase";
 import { useLang } from "./LanguageProvider";
 import { ScrollReveal } from "./ScrollReveal";
 
-const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
+function mergeDefaultTileHrefs(parsed: CollectionTile[]): CollectionTile[] {
+  return parsed.map((tile) => {
+    const def = DEFAULT_COLLECTION_TILES.find((d) => d.id === tile.id);
+    if (
+      def &&
+      (tile.href === "/kategori/lampu" || tile.href === "/custom") &&
+      def.href !== tile.href
+    ) {
+      return { ...tile, href: def.href };
+    }
+    return tile;
+  });
+}
 
 export function CatalogSection() {
   const { lang } = useLang();
@@ -19,29 +33,40 @@ export function CatalogSection() {
   const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_TILES);
-      if (saved) {
-        const parsed = JSON.parse(saved) as CollectionTile[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Ensure default ?sub= links are preserved if stored tiles still point to bare /kategori/lampu
-          const merged = parsed.map((tile) => {
-            const def = DEFAULT_COLLECTION_TILES.find((d) => d.id === tile.id);
-            if (
-              def &&
-              (tile.href === "/kategori/lampu" || tile.href === "/custom") &&
-              def.href !== tile.href
-            ) {
-              return { ...tile, href: def.href };
-            }
-            return tile;
-          });
-          setTiles(merged);
+    let active = true;
+
+    async function loadTiles() {
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("site_settings")
+          .select("value")
+          .eq("key", "collection_tiles")
+          .maybeSingle();
+
+        if (!active) return;
+        if (!error && Array.isArray(data?.value) && data.value.length > 0) {
+          setTiles(mergeDefaultTileHrefs(data.value as CollectionTile[]));
+          return;
         }
       }
-    } catch {
-      // Ignore corrupt storage
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_TILES);
+        if (saved && active) {
+          const parsed = JSON.parse(saved) as CollectionTile[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setTiles(mergeDefaultTileHrefs(parsed));
+          }
+        }
+      } catch {
+        // Ignore corrupt storage
+      }
     }
+
+    loadTiles();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const lightingTiles = tiles.filter((t) => t.group === "lighting");

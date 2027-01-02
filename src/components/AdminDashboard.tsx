@@ -216,6 +216,10 @@ interface ProductFormState {
   category: CategorySlug;
   subcategory: string;
   shortMaterial: string;
+  sizeMode: "multi" | "single";
+  singleSizeLabel: string;
+  priceSingle: string;
+  dimensiSingle: string;
   priceSmall: string;
   priceMedium: string;
   priceLarge: string;
@@ -236,6 +240,10 @@ const EMPTY_FORM: ProductFormState = {
   category: "lampu",
   subcategory: "lampu-gantung",
   shortMaterial: "Rotan & Benang",
+  sizeMode: "multi",
+  singleSizeLabel: "One Size",
+  priceSingle: "1100000",
+  dimensiSingle: "Ø 45 × T 55 cm",
   priceSmall: "850000",
   priceMedium: "1100000",
   priceLarge: "1450000",
@@ -323,7 +331,7 @@ export function AdminDashboard() {
   const [catFilter, setCatFilter] = useState<string>("semua");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
-  const [previewSizeKey, setPreviewSizeKey] = useState<"small" | "medium" | "large">("medium");
+  const [previewSizeKey, setPreviewSizeKey] = useState<"small" | "medium" | "large" | "standard">("medium");
   const [previewMode, setPreviewMode] = useState<"detail" | "card">("detail");
   const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
@@ -376,12 +384,26 @@ export function AdminDashboard() {
     tileDialogRef.current?.showModal();
   };
 
-  const saveTiles = (next: CollectionTile[]) => {
+  const saveTiles = async (next: CollectionTile[]) => {
     setTiles(next);
     try {
       localStorage.setItem(STORAGE_KEY_TILES, JSON.stringify(next));
     } catch {
       // Ignore storage errors
+    }
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase.from("site_settings").upsert({
+        key: "collection_tiles",
+        value: next,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        showToast(
+          isEn
+            ? "Saved locally (run SQL for site_settings table)"
+            : "Tersimpan lokal (jalankan SQL tabel site_settings di Supabase)"
+        );
+      }
     }
   };
 
@@ -776,15 +798,27 @@ export function AdminDashboard() {
         return;
       }
 
-      const [prodRes, inqRes, catRes, projRes, heroRes] = await Promise.all([
+      const [prodRes, inqRes, catRes, projRes, heroRes, tilesRes] = await Promise.all([
         supabase.from("products").select("*").order("created_at", { ascending: false }),
         supabase.from("inquiries").select("*").order("created_at", { ascending: false }),
         supabase.from("categories").select("*").order("created_at", { ascending: true }),
         supabase.from("projects").select("*").order("created_at", { ascending: true }),
         supabase.from("site_settings").select("value").eq("key", "hero_bg").maybeSingle(),
+        supabase.from("site_settings").select("value").eq("key", "collection_tiles").maybeSingle(),
       ]);
 
       if (!active) return;
+
+      if (!tilesRes.error && Array.isArray(tilesRes.data?.value) && tilesRes.data.value.length > 0) {
+        setTiles(tilesRes.data.value as CollectionTile[]);
+      } else {
+        try {
+          const savedTiles = localStorage.getItem(STORAGE_KEY_TILES);
+          if (savedTiles) setTiles(JSON.parse(savedTiles));
+        } catch {
+          // Ignore storage errors
+        }
+      }
 
       if (!catRes.error && catRes.data && catRes.data.length > 0) {
         setCategories(catRes.data as CategoryInfo[]);
@@ -896,9 +930,13 @@ export function AdminDashboard() {
       category: p.category,
       subcategory: p.subcategory,
       shortMaterial: p.shortMaterial,
+      sizeMode: p.sizes.length === 1 ? "single" : "multi",
+      singleSizeLabel: p.sizes[0]?.label || "One Size",
+      priceSingle: String(p.sizes[0]?.priceValue ?? 0),
+      dimensiSingle: p.sizes[0]?.dimensi || p.dimensi || "Custom",
       priceSmall: String(p.sizes[0]?.priceValue ?? 0),
-      priceMedium: String(p.sizes[1]?.priceValue ?? 0),
-      priceLarge: String(p.sizes[2]?.priceValue ?? 0),
+      priceMedium: String(p.sizes[1]?.priceValue ?? p.sizes[0]?.priceValue ?? 0),
+      priceLarge: String(p.sizes[2]?.priceValue ?? p.sizes[0]?.priceValue ?? 0),
       dimensiSmall: p.sizes[0]?.dimensi || "Custom Small",
       dimensiMedium: p.sizes[1]?.dimensi || p.dimensi || "Custom Medium",
       dimensiLarge: p.sizes[2]?.dimensi || "Custom Large",
@@ -953,6 +991,10 @@ export function AdminDashboard() {
       catInfo.subcategories[1] ||
       catInfo.subcategories[0];
 
+    const pSingle = Math.max(0, Number(form.priceSingle) || 0);
+    const dimSingle = form.dimensiSingle.trim() || "Custom";
+    const lblSingle = form.singleSizeLabel.trim() || "One Size";
+
     const pSmall = Math.max(0, Number(form.priceSmall) || 0);
     const pMed = Math.max(0, Number(form.priceMedium) || 0);
     const pLarge = Math.max(0, Number(form.priceLarge) || 0);
@@ -960,6 +1002,8 @@ export function AdminDashboard() {
     const dimSmall = form.dimensiSmall.trim() || "Custom Small";
     const dimMed = form.dimensiMedium.trim() || "Custom Medium";
     const dimLarge = form.dimensiLarge.trim() || "Custom Large";
+
+    const isSingle = form.sizeMode === "single";
 
     const slug =
       editingId ||
@@ -983,8 +1027,10 @@ export function AdminDashboard() {
         .split(",")
         .map((m) => m.trim())
         .filter(Boolean),
-      price: formatRupiah(pMed),
-      dimensi: form.dimensiMedium.trim() || form.dimensiSmall.trim() || form.dimensiLarge.trim() || "Custom",
+      price: formatRupiah(isSingle ? pSingle : pMed),
+      dimensi: isSingle
+        ? dimSingle
+        : form.dimensiMedium.trim() || form.dimensiSmall.trim() || form.dimensiLarge.trim() || "Custom",
       leadTime: form.leadTime.trim() || "Pre-Order: 2–4 Minggu",
       note: form.note.trim() || "*Tersedia opsi custom ukuran",
       desc:
@@ -996,11 +1042,13 @@ export function AdminDashboard() {
           ? form.gallery
           : [form.image.trim() || "/images/decor.jpg"],
       alt: form.title.trim(),
-      sizes: [
-        { key: "small", label: "Small", priceValue: pSmall, dimensi: dimSmall },
-        { key: "medium", label: "Medium", priceValue: pMed, dimensi: dimMed },
-        { key: "large", label: "Large", priceValue: pLarge, dimensi: dimLarge },
-      ],
+      sizes: isSingle
+        ? [{ key: "standard", label: lblSingle, priceValue: pSingle, dimensi: dimSingle }]
+        : [
+            { key: "small", label: "Small", priceValue: pSmall, dimensi: dimSmall },
+            { key: "medium", label: "Medium", priceValue: pMed, dimensi: dimMed },
+            { key: "large", label: "Large", priceValue: pLarge, dimensi: dimLarge },
+          ],
       addons: form.addons
         .map((a) => ({
           id: a.id,
@@ -2417,14 +2465,71 @@ export function AdminDashboard() {
                 </label>
               </div>
 
-              {/* Size & Price Matrix (Small, Medium, Large) */}
+              {/* Size & Price Matrix (3 Sizes or 1 Size Only) */}
               <div className="admin-sizes-box">
-                <span className="admin-sizes-heading">
-                  {isEn
-                    ? "Sizes, Dimensions & Prices (Small / Medium / Large)"
-                    : "Ukuran, Dimensi & Harga (Small / Medium / Large)"}
-                </span>
+                <div className="admin-addons-head">
+                  <span className="admin-sizes-heading">
+                    {isEn
+                      ? "Sizes, Dimensions & Prices"
+                      : "Ukuran, Dimensi & Harga"}
+                  </span>
+                  <div className="admin-preview-tabs">
+                    <button
+                      type="button"
+                      className={`admin-preview-tab${form.sizeMode === "multi" ? " is-active" : ""}`}
+                      onClick={() => setForm({ ...form, sizeMode: "multi" })}
+                    >
+                      {isEn ? "3 Sizes (S/M/L)" : "3 Ukuran (S/M/L)"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`admin-preview-tab${form.sizeMode === "single" ? " is-active" : ""}`}
+                      onClick={() => setForm({ ...form, sizeMode: "single" })}
+                    >
+                      {isEn ? "1 Size Only" : "1 Ukuran Saja"}
+                    </button>
+                  </div>
+                </div>
 
+                {form.sizeMode === "single" ? (
+                  <div className="admin-size-row admin-size-row-single">
+                    <label className="field">
+                      <span>{isEn ? "Size Label" : "Label Ukuran"}</span>
+                      <input
+                        required
+                        value={form.singleSizeLabel}
+                        onChange={(e) =>
+                          setForm({ ...form, singleSizeLabel: e.target.value })
+                        }
+                        placeholder="One Size"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{isEn ? "Price (Rp)" : "Harga (Rp)"}</span>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={form.priceSingle}
+                        onChange={(e) =>
+                          setForm({ ...form, priceSingle: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{isEn ? "Dimensions (cm)" : "Ukuran / Dimensi"}</span>
+                      <input
+                        required
+                        value={form.dimensiSingle}
+                        onChange={(e) =>
+                          setForm({ ...form, dimensiSingle: e.target.value })
+                        }
+                        placeholder="Ø 45 × T 55 cm"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <>
                 <div className="admin-size-row">
                   <span className="admin-size-badge">Small</span>
                   <label className="field">
@@ -2505,6 +2610,8 @@ export function AdminDashboard() {
                     />
                   </label>
                 </div>
+                  </>
+                )}
               </div>
 
               {/* Custom Add-Ons Editor */}
@@ -2705,29 +2812,39 @@ export function AdminDashboard() {
                   ) || activeCategoryObj.subcategories[0];
                 const previewImg =
                   form.image.trim() || form.gallery[0] || "/images/decor.jpg";
-                const previewSizes = [
-                  {
-                    key: "small" as const,
-                    label: "Small",
-                    price: Math.max(0, Number(form.priceSmall) || 0),
-                    dimensi: form.dimensiSmall.trim() || "Custom Small",
-                  },
-                  {
-                    key: "medium" as const,
-                    label: "Medium",
-                    price: Math.max(0, Number(form.priceMedium) || 0),
-                    dimensi: form.dimensiMedium.trim() || "Custom Medium",
-                  },
-                  {
-                    key: "large" as const,
-                    label: "Large",
-                    price: Math.max(0, Number(form.priceLarge) || 0),
-                    dimensi: form.dimensiLarge.trim() || "Custom Large",
-                  },
-                ];
+                const previewSizes =
+                  form.sizeMode === "single"
+                    ? [
+                        {
+                          key: "standard" as const,
+                          label: form.singleSizeLabel.trim() || "One Size",
+                          price: Math.max(0, Number(form.priceSingle) || 0),
+                          dimensi: form.dimensiSingle.trim() || "Custom",
+                        },
+                      ]
+                    : [
+                        {
+                          key: "small" as const,
+                          label: "Small",
+                          price: Math.max(0, Number(form.priceSmall) || 0),
+                          dimensi: form.dimensiSmall.trim() || "Custom Small",
+                        },
+                        {
+                          key: "medium" as const,
+                          label: "Medium",
+                          price: Math.max(0, Number(form.priceMedium) || 0),
+                          dimensi: form.dimensiMedium.trim() || "Custom Medium",
+                        },
+                        {
+                          key: "large" as const,
+                          label: "Large",
+                          price: Math.max(0, Number(form.priceLarge) || 0),
+                          dimensi: form.dimensiLarge.trim() || "Custom Large",
+                        },
+                      ];
                 const activePreviewSize =
                   previewSizes.find((s) => s.key === previewSizeKey) ||
-                  previewSizes[1];
+                  previewSizes[Math.min(1, previewSizes.length - 1)];
                 const validAddons = form.addons.filter((a) => a.label.trim().length > 0);
                 const selectedAddonTotal = validAddons
                   .filter((a) => previewAddonIds.includes(a.id))
@@ -2753,8 +2870,8 @@ export function AdminDashboard() {
                             {form.shortMaterial.trim() || "Kayu & Rotan"}
                           </p>
                           <div className="admin-preview-card-foot">
-                            <strong>{formatRupiah(previewSizes[1].price)}</strong>
-                            <span>{previewSizes[1].dimensi}</span>
+                            <strong>{formatRupiah(activePreviewSize.price)}</strong>
+                            <span>{activePreviewSize.dimensi}</span>
                           </div>
                         </div>
                       </div>

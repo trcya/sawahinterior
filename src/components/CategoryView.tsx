@@ -3,22 +3,41 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { matchesProductQuery, type CategoryInfo, type Product } from "@/data/products";
+import { fetchLiveProducts } from "@/lib/catalogSync";
 import { useLang } from "./LanguageProvider";
 
 interface CategoryViewProps {
   category: CategoryInfo;
   products: Product[];
+  mode?: "category" | "object";
 }
 
-export function CategoryView({ category, products }: CategoryViewProps) {
+export function CategoryView({ category, products, mode = "category" }: CategoryViewProps) {
   const { lang, formatPrice } = useLang();
   const isEn = lang === "en";
   const isRu = lang === "ru";
 
+  const [liveProducts, setLiveProducts] = useState<Product[]>(products);
   const [activeSub, setActiveSub] = useState("semua");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchLiveProducts(
+      mode === "object"
+        ? { excludeCategory: "lampu" }
+        : { category: category.key }
+    ).then((fetched) => {
+      if (active && fetched) {
+        setLiveProducts(fetched);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [category.key, mode]);
 
   // Sync sub-category filter when navigated via ?sub=... (e.g. ?sub=lampu-gantung)
   useEffect(() => {
@@ -53,7 +72,7 @@ export function CategoryView({ category, products }: CategoryViewProps) {
 
   const q = query.trim().toLowerCase();
 
-  const visibleProducts = products.filter((p) => {
+  const visibleProducts = liveProducts.filter((p) => {
     const matchesSub = activeSub === "semua" || p.subcategory === activeSub;
     return matchesSub && matchesProductQuery(p, q);
   });

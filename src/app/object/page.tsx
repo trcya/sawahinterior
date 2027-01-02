@@ -47,7 +47,7 @@ export default function ObjectPage() {
               <span aria-current="page">Object</span>
             </nav>
 
-            <CategoryView category={OBJECT_CATEGORY} products={objectProducts} />
+            <CategoryView category={OBJECT_CATEGORY} products={objectProducts} mode="object" />
           </div>
         </section>
       </main>
