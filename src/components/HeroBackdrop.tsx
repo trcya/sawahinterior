@@ -77,12 +77,18 @@ export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
             key={`${src.slice(0, 32)}-${idx}`}
             className={`hero-scenic-fallback hero-slide${isActive ? " is-active" : ""}`}
             data-transition={heroBg.transition}
-            style={{
-              backgroundImage: `url('${src}')`,
-              backgroundPosition: heroBg.position || "50% 50%",
-            }}
             aria-hidden="true"
-          />
+          >
+            <img
+              src={src}
+              alt=""
+              className="hero-scenic-img"
+              style={{ objectPosition: heroBg.position || "50% 50%" }}
+              fetchPriority={idx === 0 ? "high" : "low"}
+              loading={idx === 0 ? "eager" : "lazy"}
+              decoding={idx === 0 ? "sync" : "async"}
+            />
+          </div>
         );
       })}
 
@@ -93,7 +99,7 @@ export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
           muted
           loop
           playsInline
-          preload="auto"
+          preload="none"
           poster={slides[0] || DEFAULT_HERO_BG.image}
           aria-hidden="true"
         >

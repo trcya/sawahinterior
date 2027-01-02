@@ -11,7 +11,7 @@ import {
 } from "@/data/siteSettings";
 import { supabase } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 export default async function HomePage() {
   let initialHeroBg: HeroBackgroundSettings | undefined;
@@ -73,6 +73,8 @@ export default async function HomePage() {
               className="hero-center-logo"
               width={520}
               height={160}
+              fetchPriority="high"
+              decoding="async"
             />
             <p className="hero-tagline">
               CUSTOM LIGHTING &amp; FURNITURE. NATURAL MATERIALS.

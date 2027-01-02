@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import type { ProjectItem } from "@/data/projects";
 import { supabase } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 export const metadata: Metadata = {
   title: "Our Project — Sawah Interior | Bali",
