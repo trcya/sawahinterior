@@ -234,6 +234,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
 
       const canvas = await html2canvas(el, {
         scale: 2,
+        windowWidth: 1200,
         backgroundColor: "#ffffff",
         useCORS: true,
         ignoreElements: (node) =>
@@ -242,13 +243,25 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
           clonedDoc.documentElement.setAttribute("data-theme", "light");
           const clonedSheet = clonedDoc.getElementById("invoice-sheet");
           if (clonedSheet) {
+            clonedSheet.querySelectorAll(".no-print").forEach((n) => n.remove());
+            clonedSheet.querySelectorAll<HTMLElement>(".print-only").forEach((p) => {
+              p.style.display = "inline";
+            });
+            clonedSheet.style.width = "794px";
+            clonedSheet.style.maxWidth = "794px";
+            clonedSheet.style.margin = "0";
+            clonedSheet.style.padding = "36px";
             clonedSheet.style.background = "#ffffff";
             clonedSheet.style.color = "#1f1813";
             clonedSheet.style.border = "none";
             clonedSheet.style.boxShadow = "none";
-            clonedSheet.querySelectorAll<HTMLElement>(".print-only").forEach((p) => {
-              p.style.display = "inline";
-            });
+            clonedSheet.style.overflow = "visible";
+
+            clonedDoc.body.style.background = "#ffffff";
+            clonedDoc.body.style.margin = "0";
+            clonedDoc.body.style.padding = "0";
+            clonedDoc.body.innerHTML = "";
+            clonedDoc.body.appendChild(clonedSheet);
           }
         },
       });
