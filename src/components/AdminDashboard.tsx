@@ -152,6 +152,7 @@ interface DbProductRow {
   short_material: string;
   material: string;
   materials: string[];
+  finishing?: string | null;
   price: string;
   dimensi: string;
   lead_time: string;
@@ -176,6 +177,7 @@ function rowToProduct(row: DbProductRow): Product {
     shortMaterial: row.short_material,
     material: row.material,
     materials: row.materials || [],
+    finishing: row.finishing || undefined,
     price: row.price,
     dimensi: row.dimensi,
     leadTime: row.lead_time,
@@ -201,6 +203,7 @@ function productToRow(p: Product): DbProductRow {
     short_material: p.shortMaterial,
     material: p.material,
     materials: p.materials,
+    finishing: p.finishing ?? null,
     price: p.price,
     dimensi: p.dimensi,
     lead_time: p.leadTime,
@@ -221,6 +224,7 @@ interface ProductFormState {
   category: CategorySlug;
   subcategory: string;
   shortMaterial: string;
+  finishing: string;
   sizeMode: "multi" | "single";
   singleSizeLabel: string;
   priceSingle: string;
@@ -246,6 +250,7 @@ const EMPTY_FORM: ProductFormState = {
   category: "lampu",
   subcategory: "lampu-gantung",
   shortMaterial: "Rotan & Benang",
+  finishing: "",
   sizeMode: "multi",
   singleSizeLabel: "One Size",
   priceSingle: "1100000",
@@ -342,6 +347,7 @@ export function AdminDashboard() {
   const [previewMode, setPreviewMode] = useState<"detail" | "card">("detail");
   const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
   const [previewColorIdx, setPreviewColorIdx] = useState(0);
+  const [previewUseColorPhoto, setPreviewUseColorPhoto] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
   const [catForm, setCatForm] = useState<CategoryFormState>(EMPTY_CAT_FORM);
@@ -954,6 +960,7 @@ export function AdminDashboard() {
     setPreviewMode("detail");
     setPreviewAddonIds([]);
     setPreviewColorIdx(0);
+    setPreviewUseColorPhoto(false);
     setUploadError("");
     setUploadStatus("");
     dialogRef.current?.showModal();
@@ -979,6 +986,7 @@ export function AdminDashboard() {
     setPreviewMode("detail");
     setPreviewAddonIds([]);
     setPreviewColorIdx(0);
+    setPreviewUseColorPhoto(false);
     setUploadError("");
     setUploadStatus("");
     setForm({
@@ -987,6 +995,7 @@ export function AdminDashboard() {
       category: p.category,
       subcategory: p.subcategory,
       shortMaterial: p.shortMaterial,
+      finishing: p.finishing || "",
       sizeMode: p.sizes.length === 1 ? "single" : "multi",
       singleSizeLabel: p.sizes[0]?.label || "One Size",
       priceSingle: String(p.sizes[0]?.priceValue ?? 0),
@@ -1157,6 +1166,7 @@ export function AdminDashboard() {
         .split(",")
         .map((m) => m.trim())
         .filter(Boolean),
+      finishing: form.finishing.trim() || undefined,
       price: formatRupiah(isSingle ? pSingle : pMed),
       dimensi: isSingle
         ? dimSingle
@@ -1200,8 +1210,12 @@ export function AdminDashboard() {
       const row = productToRow(built);
       const { error } = await supabase.from("products").upsert(row);
       if (error) {
-        if (error.message.includes("addons") || error.message.includes("colors")) {
-          const { addons: _omitA, colors: _omitC, ...rowBase } = row;
+        if (
+          error.message.includes("addons") ||
+          error.message.includes("colors") ||
+          error.message.includes("finishing")
+        ) {
+          const { addons: _omitA, colors: _omitC, finishing: _omitF, ...rowBase } = row;
           const retry = await supabase.from("products").upsert(rowBase);
           if (retry.error) {
             showToast(`Error Supabase: ${retry.error.message}`);
@@ -1209,8 +1223,8 @@ export function AdminDashboard() {
           }
           showToast(
             isEn
-              ? "Saved (run SQL migration for addons/colors columns in Supabase)"
-              : "Tersimpan (jalankan SQL kolom addons & colors di Supabase)"
+              ? "Saved (run SQL migration for addons/colors/finishing in Supabase)"
+              : "Tersimpan (jalankan SQL update-fitur-baru.sql di Supabase)"
           );
         } else {
           showToast(`Error Supabase: ${error.message}`);
@@ -2567,6 +2581,17 @@ export function AdminDashboard() {
                 </label>
 
                 <label className="field">
+                  <span>{isEn ? "Finishing (Optional)" : "Finishing (Opsional)"}</span>
+                  <input
+                    value={form.finishing}
+                    onChange={(e) =>
+                      setForm({ ...form, finishing: e.target.value })
+                    }
+                    placeholder="Natural Matte / Clear Coat"
+                  />
+                </label>
+
+                <label className="field">
                   <span>{isEn ? "Category" : "Kategori"}</span>
                   <select
                     value={form.category}
@@ -3097,7 +3122,9 @@ export function AdminDashboard() {
                 const activePreviewColor =
                   validColors[previewColorIdx] || validColors[0] || null;
                 const previewImg =
-                  (previewMode === "detail" && activePreviewColor?.image) ||
+                  (previewMode === "detail" &&
+                    previewUseColorPhoto &&
+                    activePreviewColor?.image) ||
                   form.image.trim() ||
                   form.gallery[0] ||
                   "/images/decor.jpg";
@@ -3180,7 +3207,10 @@ export function AdminDashboard() {
                             key={`${src.slice(0, 24)}-${i}`}
                             type="button"
                             className={`admin-preview-thumb${src === previewImg ? " is-active" : ""}`}
-                            onClick={() => setAsThumbnail(src)}
+                            onClick={() => {
+                              setPreviewUseColorPhoto(false);
+                              setAsThumbnail(src);
+                            }}
                           >
                             <img src={src} alt={`Thumb ${i + 1}`} />
                           </button>
@@ -3231,7 +3261,10 @@ export function AdminDashboard() {
                                   key={color.id}
                                   type="button"
                                   className={`admin-preview-color-chip${idx === previewColorIdx ? " is-active" : ""}`}
-                                  onClick={() => setPreviewColorIdx(idx)}
+                                  onClick={() => {
+                                    setPreviewColorIdx(idx);
+                                    setPreviewUseColorPhoto(true);
+                                  }}
                                 >
                                   <span
                                     className="pdp-color-swatch"
@@ -3278,6 +3311,12 @@ export function AdminDashboard() {
                           <dt>{isEn ? "Material" : "Material"}</dt>
                           <dd>{form.shortMaterial.trim() || "—"}</dd>
                         </div>
+                        {form.finishing.trim() && (
+                          <div>
+                            <dt>Finishing</dt>
+                            <dd>{form.finishing.trim()}</dd>
+                          </div>
+                        )}
                         <div>
                           <dt>{isEn ? "Lead Time" : "Estimasi"}</dt>
                           <dd>{form.leadTime.trim() || "Pre-Order: 2–4 Minggu"}</dd>

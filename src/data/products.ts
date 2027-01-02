@@ -43,6 +43,7 @@ export interface Product {
   shortMaterial: string;
   material: string;
   materials: string[];
+  finishing?: string;
   price: string;
   dimensi: string;
   leadTime: string;

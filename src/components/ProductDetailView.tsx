@@ -22,7 +22,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     product.sizes.length <= 1 ? 0 : 1
   ); // Default: Medium (or index 0 if single size)
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
-  const [useColorPhoto, setUseColorPhoto] = useState(true);
+  const [useColorPhoto, setUseColorPhoto] = useState(false);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");
@@ -399,6 +399,21 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 <li key={item}>{item}</li>
               ))}
             </ul>
+
+            {product.finishing && (
+              <>
+                <p className="pdp-label">FINISHING</p>
+                <ul className="pdp-materials">
+                  {product.finishing
+                    .split(",")
+                    .map((f) => f.trim())
+                    .filter(Boolean)
+                    .map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                </ul>
+              </>
+            )}
 
             <p className="pdp-dim-line">
               <strong>{isRu ? "РАЗМЕРЫ" : isEn ? "DIMENSIONS" : "DIMENSI"}</strong>

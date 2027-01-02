@@ -41,6 +41,7 @@ create table public.products (
   short_material text not null,
   material text not null,
   materials text[] not null default '{}',
+  finishing text,
   price text not null,
   dimensi text not null default 'Custom',
   lead_time text not null default 'Pre-Order: 2–4 Minggu',

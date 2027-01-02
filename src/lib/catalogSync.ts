@@ -14,6 +14,7 @@ export interface DbProductRow {
   short_material: string;
   material: string;
   materials: string[];
+  finishing?: string | null;
   price: string;
   dimensi: string;
   lead_time: string;
@@ -38,6 +39,7 @@ export function rowToProduct(row: DbProductRow): Product {
     shortMaterial: row.short_material,
     material: row.material,
     materials: row.materials || [],
+    finishing: row.finishing || undefined,
     price: row.price,
     dimensi: row.dimensi,
     leadTime: row.lead_time,
