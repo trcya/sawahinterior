@@ -43,29 +43,20 @@ export default function HomePage() {
           <div className="hero-scenic-veil" aria-hidden="true" />
 
           <div className="container hero-scenic-content">
-            <p className="hero-kicker">Toko &amp; Workshop &middot; Kerobokan, Bali</p>
-            <h1>Sawah Interior</h1>
-            <p className="hero-scenic-lead">
-              <em>Furniture custom, aksesoris interior, dan lampu hias</em> —
-              dirangkai dari kayu, kain, rotan, dan benang untuk setiap ruang
-              hunian maupun komersial.
+            <h1 className="sr-only">Sawah Interior</h1>
+            <img
+              src="/images/logo.webp"
+              alt="Sawah Interior — Custom Interior & Furniture"
+              className="hero-center-logo"
+              width={520}
+              height={160}
+            />
+            <p className="hero-tagline">
+              CUSTOM LIGHTING &amp; FURNITURE. NATURAL MATERIALS.
+              <br />
+              TIMELESS DESIGN.
             </p>
-            <div className="hero-actions hero-actions-center">
-              <a href="#kategori" className="btn btn-light">
-                Jelajahi Kategori
-              </a>
-              <a href="/project" className="btn btn-outline-light">
-                Our Project
-              </a>
-            </div>
           </div>
-
-          <a href="#kategori" className="scroll-cue" aria-label="Gulir ke Our Category">
-            <span>Gulir ke bawah</span>
-            <span className="scroll-arrow" aria-hidden="true">
-              &darr;
-            </span>
-          </a>
         </section>
 
         {/* Scroll down -> Our Category & Koleksi */}

@@ -5,32 +5,45 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLang } from "./LanguageProvider";
 import { LangToggle } from "./LangToggle";
-import { ThemeToggle } from "./ThemeToggle";
+
+const LIGHTING_ITEMS = [
+  { label: "Pendant Lamp", href: "/kategori/lampu" },
+  { label: "Table Lamp", href: "/kategori/lampu" },
+  { label: "Floor Lamp", href: "/kategori/lampu" },
+  { label: "Wall Lamp", href: "/kategori/lampu" },
+];
+
+const OBJECT_ITEMS = [
+  { label: "Table", href: "/kategori/meja" },
+  { label: "Chair", href: "/kategori/kursi" },
+  { label: "Mirror", href: "/#kategori" },
+  { label: "Wall Decor", href: "/#kategori" },
+];
 
 const NAV_COPY = {
   en: {
     aria: "Main navigation",
-    category: "Our Category",
-    project: "Our Project",
-    collection: "Collection",
-    about: "About",
-    contact: "Contact",
+    lighting: "LIGHTING",
+    object: "OBJECT",
+    moreCustom: "MORE CUSTOM",
+    about: "ABOUT",
+    contact: "CONTACT",
   },
   id: {
     aria: "Navigasi utama",
-    category: "Our Category",
-    project: "Our Project",
-    collection: "Koleksi",
-    about: "Tentang",
-    contact: "Kontak",
+    lighting: "LIGHTING",
+    object: "OBJECT",
+    moreCustom: "MORE CUSTOM",
+    about: "ABOUT",
+    contact: "CONTACT",
   },
   ru: {
     aria: "Основная навигация",
-    category: "Категории",
-    project: "Проекты",
-    collection: "Коллекция",
-    about: "О нас",
-    contact: "Контакты",
+    lighting: "ОСВЕЩЕНИЕ",
+    object: "ОБЪЕКТЫ",
+    moreCustom: "НА ЗАКАЗ",
+    about: "О НАС",
+    contact: "КОНТАКТЫ",
   },
 };
 
@@ -57,27 +70,51 @@ export function SiteHeader() {
         isTransparent ? " is-transparent" : ""
       }`}
     >
-      <div className="container header-inner">
-        <Link href="/" className="brand" aria-label="Sawah Interior">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior — Custom Interior & Furniture"
-            className="brand-logo"
-            width={180}
-            height={54}
-          />
-        </Link>
+      <div className="container header-inner header-inner-centered">
+        <div className="header-spacer" aria-hidden="true" />
 
         <nav className="site-nav" aria-label={t.aria}>
-          <Link href="/#kategori">{t.category}</Link>
-          <Link href="/project">{t.project}</Link>
+          {/* LIGHTING dropdown */}
+          <div className="nav-dropdown">
+            <Link href="/kategori/lampu" className="nav-dropdown-trigger">
+              {t.lighting}
+              <span className="nav-caret" aria-hidden="true">
+                ▾
+              </span>
+            </Link>
+            <ul className="nav-dropdown-menu" aria-label="Lighting categories">
+              {LIGHTING_ITEMS.map((item) => (
+                <li key={item.label}>
+                  <Link href={item.href}>{item.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* OBJECT dropdown */}
+          <div className="nav-dropdown">
+            <Link href="/#kategori" className="nav-dropdown-trigger">
+              {t.object}
+              <span className="nav-caret" aria-hidden="true">
+                ▾
+              </span>
+            </Link>
+            <ul className="nav-dropdown-menu" aria-label="Object categories">
+              {OBJECT_ITEMS.map((item) => (
+                <li key={item.label}>
+                  <Link href={item.href}>{item.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <Link href="/custom">{t.moreCustom}</Link>
           <Link href="/#tentang">{t.about}</Link>
           <Link href="/#kontak">{t.contact}</Link>
         </nav>
 
         <div className="header-actions">
           <LangToggle />
-          <ThemeToggle />
         </div>
       </div>
     </header>
