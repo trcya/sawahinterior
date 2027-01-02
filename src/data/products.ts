@@ -83,6 +83,7 @@ export interface CollectionTile {
   href: string;
   image: string;
   imagePosition?: string;
+  subcategories?: SubcategoryOption[];
 }
 
 export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
@@ -93,6 +94,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/lampu?sub=lampu-gantung",
     image: "/images/lamp-pendant.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "lampu-gantung", label: "Lampu Gantung" }],
   },
   {
     id: "table-lamp",
@@ -101,6 +103,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/lampu?sub=lampu-meja",
     image: "/images/decor.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "lampu-meja", label: "Lampu Meja" }],
   },
   {
     id: "standing-lamp",
@@ -109,6 +112,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/lampu?sub=lampu-lantai",
     image: "/images/decor.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "lampu-lantai", label: "Lampu Lantai" }],
   },
   {
     id: "wall-lamp",
@@ -117,6 +121,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/lampu?sub=lampu-dinding",
     image: "/images/decor.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "lampu-dinding", label: "Lampu Dinding" }],
   },
   {
     id: "object-table",
@@ -125,6 +130,10 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/meja",
     image: "/images/table.jpg",
     imagePosition: "50% 50%",
+    subcategories: [
+      { key: "meja-makan", label: "Meja Makan" },
+      { key: "meja-kopi", label: "Meja Kopi" },
+    ],
   },
   {
     id: "object-chair",
@@ -133,6 +142,10 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/kursi",
     image: "/images/chair.jpg",
     imagePosition: "50% 50%",
+    subcategories: [
+      { key: "kursi-santai", label: "Kursi Santai" },
+      { key: "sofa", label: "Sofa Linen" },
+    ],
   },
   {
     id: "object-mirror",
@@ -141,6 +154,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/mirror",
     image: "/images/cabinet.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "cermin", label: "Cermin" }],
   },
   {
     id: "object-wall-decor",
@@ -149,6 +163,7 @@ export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
     href: "/kategori/wall-decor",
     image: "/images/hero.jpg",
     imagePosition: "50% 50%",
+    subcategories: [{ key: "hiasan-dinding", label: "Hiasan Dinding" }],
   },
 ];
 

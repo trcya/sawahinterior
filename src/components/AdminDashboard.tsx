@@ -410,18 +410,21 @@ export function AdminDashboard() {
     return tile.group === "lighting" ? "lampu" : "meja";
   };
 
+  const getTileSubcategories = (tile: CollectionTile) => {
+    if (Array.isArray(tile.subcategories) && tile.subcategories.length > 0) {
+      return tile.subcategories;
+    }
+    const def = DEFAULT_COLLECTION_TILES.find((d) => d.id === tile.id);
+    if (def?.subcategories && def.subcategories.length > 0) {
+      return def.subcategories;
+    }
+    return [];
+  };
+
   const openTileEditor = (tile: CollectionTile) => {
     const catKey = getCategoryKeyFromTile(tile);
-    const catObj =
-      categories.find((c) => c.key === catKey) ||
-      CATEGORY_CARDS.find((c) => c.key === catKey) ||
-      categories[0];
-    const defaultSubText = catObj
-      ? catObj.subcategories
-          .filter((s) => s.key !== "semua")
-          .map((s) => s.label)
-          .join(", ")
-      : "";
+    const tileSubs = getTileSubcategories(tile);
+    const defaultSubText = tileSubs.map((s) => s.label).join(", ");
     let restoredTile: CollectionTile | null = null;
     let restoredSubText: string | null = null;
     try {
@@ -466,30 +469,46 @@ export function AdminDashboard() {
   const handleSaveTile = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingTile) return;
-    await saveTiles(tiles.map((t) => (t.id === editingTile.id ? editingTile : t)));
 
-    // Sync sub-categories edited inside the Landing Page Card to the matching category
-    const targetKey = getCategoryKeyFromTile(editingTile) || editingTileCatKey;
+    const customSubs = editingTileSubText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((lbl) => ({
+        key: lbl
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, ""),
+        label: lbl,
+      }));
+
+    const updatedTile: CollectionTile = {
+      ...editingTile,
+      subcategories: customSubs,
+    };
+    const nextTiles = tiles.map((t) => (t.id === updatedTile.id ? updatedTile : t));
+    await saveTiles(nextTiles);
+
+    // Merge sub-categories from ALL tiles sharing the same category key so editing 1 card never wipes out the others
+    const targetKey = getCategoryKeyFromTile(updatedTile) || editingTileCatKey;
     const catObj =
       categories.find((c) => c.key === targetKey) ||
       CATEGORY_CARDS.find((c) => c.key === targetKey);
     if (catObj) {
-      const customSubs = editingTileSubText
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((lbl) => ({
-          key: lbl
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, ""),
-          label: lbl,
-        }));
+      const mergedMap = new Map<string, { key: string; label: string }>();
+      for (const t of nextTiles) {
+        if (getCategoryKeyFromTile(t) !== targetKey) continue;
+        for (const sub of getTileSubcategories(t)) {
+          if (sub.key && sub.key !== "semua" && !mergedMap.has(sub.key)) {
+            mergedMap.set(sub.key, sub);
+          }
+        }
+      }
       const updatedCat: CategoryInfo = {
         ...catObj,
         subcategories: [
           { key: "semua", label: `Semua ${catObj.label}` },
-          ...customSubs,
+          ...Array.from(mergedMap.values()),
         ],
       };
       const nextCats = categories.some((c) => c.key === updatedCat.key)
@@ -2601,8 +2620,7 @@ export function AdminDashboard() {
 
               <div className="admin-tile-grid">
                 {tiles.map((tile) => {
-                  const tileCatKey = getCategoryKeyFromTile(tile);
-                  const tileCat = categories.find((c) => c.key === tileCatKey);
+                  const tileSubs = getTileSubcategories(tile);
                   return (
                     <div key={tile.id} className="admin-tile-card">
                       <div className="admin-tile-media">
@@ -2617,15 +2635,13 @@ export function AdminDashboard() {
                           {tile.group}
                         </span>
                         <strong>{tile.title}</strong>
-                        {tileCat && (
+                        {tileSubs.length > 0 && (
                           <div className="admin-tag-row" style={{ marginTop: "0.35rem" }}>
-                            {tileCat.subcategories
-                              .filter((s) => s.key !== "semua")
-                              .map((sub) => (
-                                <span key={sub.key} className="admin-tag">
-                                  {sub.label}
-                                </span>
-                              ))}
+                            {tileSubs.map((sub) => (
+                              <span key={sub.key} className="admin-tag">
+                                {sub.label}
+                              </span>
+                            ))}
                           </div>
                         )}
                         <button
@@ -2775,6 +2791,7 @@ export function AdminDashboard() {
         ref={dialogRef}
         className="product-dialog admin-dialog admin-product-dialog"
         aria-labelledby="admin-dialog-title"
+        onCancel={(e) => e.preventDefault()}
       >
         <form className="admin-form" onSubmit={handleSaveProduct}>
           <div className="admin-panel-head">
@@ -3890,6 +3907,7 @@ export function AdminDashboard() {
         ref={tileDialogRef}
         className="product-dialog admin-dialog"
         aria-labelledby="tile-dialog-title"
+        onCancel={(e) => e.preventDefault()}
       >
         {editingTile && (
           <form className="admin-form" onSubmit={handleSaveTile}>
@@ -3989,6 +4007,7 @@ export function AdminDashboard() {
         ref={projectDialogRef}
         className="product-dialog admin-dialog"
         aria-labelledby="project-dialog-title"
+        onCancel={(e) => e.preventDefault()}
       >
         <form className="admin-form" onSubmit={handleSaveProject}>
           <div className="admin-panel-head">
