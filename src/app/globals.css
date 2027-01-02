@@ -4255,9 +4255,15 @@ p {
 }
 
 .home-project-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 1.1rem;
+}
+
+.home-project-strip > * {
+  flex: 1 1 190px;
+  max-width: 240px;
 }
 
 .home-project-tile {
@@ -4289,16 +4295,16 @@ p {
   .home-more-icons {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .home-project-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 600px) {
-  .home-more-icons,
-  .home-project-strip {
+  .home-more-icons {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-project-strip > * {
+    flex: 1 1 calc(50% - 0.6rem);
+    max-width: calc(50% - 0.6rem);
   }
 
   .home-more-item {
