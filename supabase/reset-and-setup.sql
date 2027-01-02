@@ -10,6 +10,7 @@
 -- =========================================================================
 
 -- 1. Hapus tabel lama agar bersih dari awal
+drop table if exists public.site_settings cascade;
 drop table if exists public.projects cascade;
 drop table if exists public.inquiries cascade;
 drop table if exists public.products cascade;
@@ -79,11 +80,19 @@ create table public.projects (
   created_at timestamptz not null default now()
 );
 
+-- 4c. Buat tabel SITE SETTINGS (Background Hero, dll)
+create table public.site_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 -- 5. Aktifkan Row Level Security (RLS)
 alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.inquiries enable row level security;
 alter table public.projects enable row level security;
+alter table public.site_settings enable row level security;
 
 -- Policies: CATEGORIES
 create policy "Public can read categories"
@@ -112,6 +121,16 @@ create policy "Public can read projects"
 
 create policy "Authenticated manage projects"
   on public.projects for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+-- Policies: SITE SETTINGS
+create policy "Public can read site_settings"
+  on public.site_settings for select
+  using (true);
+
+create policy "Authenticated manage site_settings"
+  on public.site_settings for all
   using (auth.role() = 'authenticated')
   with check (auth.role() = 'authenticated');
 

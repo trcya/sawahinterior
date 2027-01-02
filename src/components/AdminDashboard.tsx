@@ -19,6 +19,11 @@ import {
   STORAGE_KEY_PROJECTS,
   type ProjectItem,
 } from "@/data/projects";
+import {
+  DEFAULT_HERO_BG,
+  STORAGE_KEY_HERO_BG,
+  type HeroBackgroundSettings,
+} from "@/data/siteSettings";
 import { supabase } from "@/lib/supabase";
 import { ImageCropModal } from "./ImageCropModal";
 import { InvoiceBuilder } from "./InvoiceBuilder";
@@ -246,9 +251,9 @@ const EMPTY_FORM: ProductFormState = {
 const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
 const STORAGE_BUCKET = "product-images";
 
-/** Convert any image file (PNG/JPG/etc.) to WebP using native Canvas API */
+/** Convert any image file (PNG/JPG/WebP) to WebP <= 1 MB using native Canvas API */
 async function convertToWebP(file: File, quality = 0.85): Promise<Blob> {
-  if (file.type === "image/webp") return file;
+  if (file.type === "image/webp" && file.size <= MAX_IMAGE_BYTES) return file;
   const img = new Image();
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -257,16 +262,42 @@ async function convertToWebP(file: File, quality = 0.85): Promise<Blob> {
       img.onerror = () => reject(new Error("Gagal membaca gambar"));
       img.src = objectUrl;
     });
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas tidak didukung browser ini");
-    ctx.drawImage(img, 0, 0);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), "image/webp", quality)
-    );
+
+    const encode = (w: number, h: number, q: number) =>
+      new Promise<Blob | null>((resolve) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((b) => resolve(b), "image/webp", q);
+      });
+
+    let blob = await encode(img.naturalWidth, img.naturalHeight, quality);
     if (!blob) throw new Error("Gagal mengonversi ke WebP");
+
+    // Jika hasil WebP masih > 1 MB, turunkan kualitas otomatis
+    for (const q of [0.72, 0.58]) {
+      if (blob.size <= MAX_IMAGE_BYTES) break;
+      const next = await encode(img.naturalWidth, img.naturalHeight, q);
+      if (next) blob = next;
+    }
+
+    // Jika masih > 1 MB (foto resolusi sangat besar), perkecil dimensi maks 1920px
+    if (blob.size > MAX_IMAGE_BYTES) {
+      const maxDim = 1920;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      if (scale < 1) {
+        const resized = await encode(
+          Math.round(img.naturalWidth * scale),
+          Math.round(img.naturalHeight * scale),
+          0.75
+        );
+        if (resized) blob = resized;
+      }
+    }
+
     return blob;
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -326,6 +357,11 @@ export function AdminDashboard() {
   const [projectUploadStatus, setProjectUploadStatus] = useState("");
   const [projectUploadError, setProjectUploadError] = useState("");
   const [projectUploading, setProjectUploading] = useState(false);
+  const [heroBg, setHeroBg] = useState<HeroBackgroundSettings>(DEFAULT_HERO_BG);
+  const [heroPos, setHeroPos] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [heroUploadStatus, setHeroUploadStatus] = useState("");
+  const [heroUploadError, setHeroUploadError] = useState("");
+  const [heroUploading, setHeroUploading] = useState(false);
 
   const openCropper = (src: string, target: "category" | "product" | "tile") => {
     setCropState({ open: true, src, target });
@@ -357,11 +393,11 @@ export function AdminDashboard() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !editingTile) return;
-    if (file.size > MAX_IMAGE_BYTES) {
-      showToast(isEn ? "Max file size is 1 MB" : "Ukuran foto maksimal 1 MB");
+    const webpBlob = await convertToWebP(file, 0.85);
+    if (webpBlob.size > MAX_IMAGE_BYTES) {
+      showToast(isEn ? "Converted WebP still exceeds 1 MB" : "Hasil konversi WebP masih melebihi 1 MB");
       return;
     }
-    const webpBlob = await convertToWebP(file, 0.85);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -466,19 +502,19 @@ export function AdminDashboard() {
       );
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      setCatUploadError(
-        isEn
-          ? `File too large (${sizeMb} MB). Max 1 MB.`
-          : `Ukuran terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
-      );
-      return;
-    }
 
     setCatUploading(true);
     try {
       const webpBlob = await convertToWebP(file, 0.85);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        const sizeMb = (webpBlob.size / (1024 * 1024)).toFixed(2);
+        setCatUploadError(
+          isEn
+            ? `Converted WebP is still too large (${sizeMb} MB). Max 1 MB.`
+            : `Hasil WebP masih terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
+        );
+        return;
+      }
       const kb = Math.round(webpBlob.size / 1024);
       const fileName = `cat-${Date.now()}-${file.name
         .replace(/\.[^.]+$/, "")
@@ -660,19 +696,18 @@ export function AdminDashboard() {
       return;
     }
 
-    if (file.size > MAX_IMAGE_BYTES) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-      setUploadError(
-        isEn
-          ? `File is too large (${sizeMb} MB). Maximum size is 1 MB.`
-          : `Ukuran file terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
-      );
-      return;
-    }
-
     setUploading(true);
     try {
       const webpBlob = await convertToWebP(file, 0.85);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        const sizeMb = (webpBlob.size / (1024 * 1024)).toFixed(2);
+        setUploadError(
+          isEn
+            ? `Converted WebP is still too large (${sizeMb} MB). Maximum size is 1 MB.`
+            : `Hasil konversi WebP masih terlalu besar (${sizeMb} MB). Maksimal 1 MB.`
+        );
+        return;
+      }
       const kb = Math.round(webpBlob.size / 1024);
       const fileName = `${Date.now()}-${file.name
         .replace(/\.[^.]+$/, "")
@@ -737,17 +772,35 @@ export function AdminDashboard() {
         return;
       }
 
-      const [prodRes, inqRes, catRes, projRes] = await Promise.all([
+      const [prodRes, inqRes, catRes, projRes, heroRes] = await Promise.all([
         supabase.from("products").select("*").order("created_at", { ascending: false }),
         supabase.from("inquiries").select("*").order("created_at", { ascending: false }),
         supabase.from("categories").select("*").order("created_at", { ascending: true }),
         supabase.from("projects").select("*").order("created_at", { ascending: true }),
+        supabase.from("site_settings").select("value").eq("key", "hero_bg").maybeSingle(),
       ]);
 
       if (!active) return;
 
       if (!catRes.error && catRes.data && catRes.data.length > 0) {
         setCategories(catRes.data as CategoryInfo[]);
+      }
+
+      if (!heroRes.error && heroRes.data?.value) {
+        const merged = { ...DEFAULT_HERO_BG, ...(heroRes.data.value as Partial<HeroBackgroundSettings>) };
+        setHeroBg(merged);
+        setHeroPos(parsePos(merged.position));
+      } else {
+        try {
+          const savedHero = localStorage.getItem(STORAGE_KEY_HERO_BG);
+          if (savedHero) {
+            const merged = { ...DEFAULT_HERO_BG, ...(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>) };
+            setHeroBg(merged);
+            setHeroPos(parsePos(merged.position));
+          }
+        } catch {
+          // Ignore storage errors
+        }
       }
 
       if (!projRes.error && projRes.data && projRes.data.length > 0) {
@@ -792,6 +845,12 @@ export function AdminDashboard() {
         if (savedTiles) setTiles(JSON.parse(savedTiles));
         const savedProj = localStorage.getItem(STORAGE_KEY_PROJECTS);
         if (savedProj) setProjectsList(JSON.parse(savedProj));
+        const savedHero = localStorage.getItem(STORAGE_KEY_HERO_BG);
+        if (savedHero) {
+          const merged = { ...DEFAULT_HERO_BG, ...(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>) };
+          setHeroBg(merged);
+          setHeroPos(parsePos(merged.position));
+        }
       } catch {
         // Ignore storage errors
       }
@@ -1106,16 +1165,12 @@ export function AdminDashboard() {
       setProjectUploadError(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setProjectUploadError(isEn ? "File exceeds 1 MB limit" : "Ukuran file melebihi batas 1 MB");
-      return;
-    }
 
     setProjectUploading(true);
     try {
       const webpBlob = await convertToWebP(file);
       if (webpBlob.size > MAX_IMAGE_BYTES) {
-        setProjectUploadError(isEn ? "Converted image still exceeds 1 MB" : "Hasil WebP masih melebihi 1 MB");
+        setProjectUploadError(isEn ? "Converted WebP still exceeds 1 MB" : "Hasil konversi WebP masih melebihi 1 MB");
         return;
       }
 
@@ -1226,6 +1281,116 @@ export function AdminDashboard() {
       // Ignore storage errors
     }
     showToast(isEn ? "Project deleted" : "Project dihapus");
+  };
+
+  const handleHeroBgUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setHeroUploadError("");
+    setHeroUploadStatus("");
+
+    if (!file.type.startsWith("image/")) {
+      setHeroUploadError(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
+      return;
+    }
+
+    setHeroUploading(true);
+    try {
+      const webpBlob = await convertToWebP(file);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        setHeroUploadError(isEn ? "Converted WebP still exceeds 1 MB" : "Hasil konversi WebP masih melebihi 1 MB");
+        return;
+      }
+
+      let finalUrl = "";
+      if (supabase) {
+        const path = `hero/hero-${Date.now()}.webp`;
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
+        if (!upErr) {
+          const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+          finalUrl = data.publicUrl;
+        }
+      }
+
+      if (!finalUrl) {
+        finalUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Gagal membaca data gambar"));
+          reader.readAsDataURL(webpBlob);
+        });
+      }
+
+      setHeroBg((prev) => ({
+        ...prev,
+        image: finalUrl,
+        useVideo: false,
+      }));
+      setHeroUploadStatus(
+        isEn
+          ? `Converted to WebP (${Math.round(webpBlob.size / 1024)} KB)`
+          : `Berhasil diubah ke WebP (${Math.round(webpBlob.size / 1024)} KB)`
+      );
+    } catch (err) {
+      setHeroUploadError(err instanceof Error ? err.message : "Gagal memproses foto background");
+    } finally {
+      setHeroUploading(false);
+    }
+  };
+
+  const handleSaveHeroBg = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const payload: HeroBackgroundSettings = {
+      ...heroBg,
+      image: heroBg.image.trim() || DEFAULT_HERO_BG.image,
+      position: `${heroPos.x}% ${heroPos.y}%`,
+    };
+    setHeroBg(payload);
+
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase.from("site_settings").upsert({
+        key: "hero_bg",
+        value: payload,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        showToast(
+          isEn
+            ? "Saved locally (run SQL for site_settings table)"
+            : "Tersimpan lokal (jalankan SQL tabel site_settings di Supabase)"
+        );
+      }
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEY_HERO_BG, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(isEn ? "Home background updated" : "Background halaman utama diperbarui");
+  };
+
+  const handleResetHeroBg = async () => {
+    setHeroBg(DEFAULT_HERO_BG);
+    setHeroPos({ x: 50, y: 50 });
+    setHeroUploadError("");
+    setHeroUploadStatus("");
+    if (dbMode === "supabase" && supabase) {
+      await supabase.from("site_settings").upsert({
+        key: "hero_bg",
+        value: DEFAULT_HERO_BG,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY_HERO_BG, JSON.stringify(DEFAULT_HERO_BG));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(isEn ? "Reset to default background" : "Dikembalikan ke background bawaan");
   };
 
   return (
@@ -1445,6 +1610,162 @@ export function AdminDashboard() {
                 </p>
               </section>
             </div>
+
+            {/* Hero Background Settings Panel */}
+            <section className="admin-panel" style={{ marginTop: "1.5rem" }}>
+              <div className="admin-panel-head">
+                <h2>
+                  {isEn
+                    ? "Home Page Background (Hero)"
+                    : "Pengaturan Background Halaman Utama (Hero)"}
+                </h2>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={handleResetHeroBg}
+                >
+                  {isEn ? "Reset Default" : "Reset Bawaan"}
+                </button>
+              </div>
+
+              <form className="admin-hero-bg-grid" onSubmit={handleSaveHeroBg}>
+                <div className="admin-hero-preview-box">
+                  <div
+                    className="admin-hero-preview-bg"
+                    style={{
+                      backgroundImage: `url('${heroBg.image || DEFAULT_HERO_BG.image}')`,
+                      backgroundPosition: `${heroPos.x}% ${heroPos.y}%`,
+                    }}
+                  />
+                  <div
+                    className="admin-hero-preview-veil"
+                    style={{
+                      background: `rgba(16, 12, 10, ${heroBg.overlayOpacity})`,
+                    }}
+                  />
+                  <div className="admin-hero-preview-content">
+                    <img
+                      src="/images/logo.webp"
+                      alt="Sawah Interior"
+                      style={{ width: "160px", height: "auto", filter: "brightness(0) invert(1)" }}
+                    />
+                    <p>CUSTOM LIGHTING &amp; FURNITURE. NATURAL MATERIALS.</p>
+                  </div>
+                </div>
+
+                <div className="admin-product-fields">
+                  <div className="field">
+                    <span>
+                      {isEn
+                        ? "Upload Background Photo (Auto WebP · Max 1 MB after convert)"
+                        : "Upload Foto Background (Otomatis WebP · Maks 1 MB setelah convert)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleHeroBgUpload}
+                      disabled={heroUploading}
+                      className="admin-file-input"
+                    />
+                    {heroUploadError && (
+                      <p className="admin-upload-error" role="alert">
+                        {heroUploadError}
+                      </p>
+                    )}
+                    {heroUploadStatus && (
+                      <p className="admin-upload-ok" role="status">
+                        {heroUploadStatus}
+                      </p>
+                    )}
+                  </div>
+
+                  <label className="field">
+                    <span>{isEn ? "Or Image URL / Path" : "Atau URL / Path Foto"}</span>
+                    <input
+                      value={heroBg.image}
+                      onChange={(e) =>
+                        setHeroBg((prev) => ({ ...prev, image: e.target.value }))
+                      }
+                      placeholder="/images/sawah-scenic.jpg"
+                    />
+                  </label>
+
+                  <div className="admin-form-grid">
+                    <label className="field">
+                      <span>
+                        {isEn ? `Horizontal Focus (${heroPos.x}%)` : `Posisi Horizontal (${heroPos.x}%)`}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={heroPos.x}
+                        onChange={(e) =>
+                          setHeroPos((prev) => ({ ...prev, x: Number(e.target.value) }))
+                        }
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>
+                        {isEn ? `Vertical Focus (${heroPos.y}%)` : `Posisi Vertikal (${heroPos.y}%)`}
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={heroPos.y}
+                        onChange={(e) =>
+                          setHeroPos((prev) => ({ ...prev, y: Number(e.target.value) }))
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <label className="field">
+                    <span>
+                      {isEn
+                        ? `Dark Overlay (${Math.round(heroBg.overlayOpacity * 100)}%)`
+                        : `Kegelapan Overlay (${Math.round(heroBg.overlayOpacity * 100)}%)`}
+                    </span>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={0.8}
+                      step={0.05}
+                      value={heroBg.overlayOpacity}
+                      onChange={(e) =>
+                        setHeroBg((prev) => ({
+                          ...prev,
+                          overlayOpacity: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={heroBg.useVideo}
+                      onChange={(e) =>
+                        setHeroBg((prev) => ({ ...prev, useVideo: e.target.checked }))
+                      }
+                    />
+                    <span>
+                      {isEn
+                        ? "Use default looping video (scenic.mp4) when available"
+                        : "Gunakan video bawaan (scenic.mp4) jika tersedia"}
+                    </span>
+                  </label>
+
+                  <div className="admin-form-actions" style={{ justifyContent: "flex-start" }}>
+                    <button type="submit" className="btn btn-primary">
+                      {isEn ? "Save Background" : "Simpan Background"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>
           </div>
         )}
 
