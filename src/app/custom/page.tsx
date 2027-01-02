@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const metadata: Metadata = {
   title: "More Custom — Sawah Interior | Bali",
@@ -212,9 +214,10 @@ export default function CustomPage() {
                 href={WA_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary"
+                className="btn btn-whatsapp"
               >
-                Konsultasi Custom &#8599;
+                <WhatsAppIcon />
+                <span>Konsultasi Custom</span>
               </a>
             </div>
             <div className="custom-hero-media">
@@ -326,29 +329,17 @@ export default function CustomPage() {
                 href={WA_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary"
+                className="btn btn-whatsapp"
               >
-                Hubungi via WhatsApp &#8599;
+                <WhatsAppIcon />
+                <span>Hubungi via WhatsApp</span>
               </a>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior"
-            className="brand-logo brand-logo-footer"
-            width={160}
-            height={48}
-          />
-          <p className="footer-note">
-            &copy; {year} Sawah Interior &middot; Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

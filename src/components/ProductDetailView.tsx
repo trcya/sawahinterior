@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatRupiah, type Product } from "@/data/products";
 import { useLang } from "./LanguageProvider";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 
 const WHATSAPP_NUMBER = "6281236281209";
 
@@ -217,10 +218,17 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
 
             <button
               type="button"
-              className="pdp-add-btn"
+              className="pdp-add-btn btn-whatsapp"
               onClick={handleOrder}
             >
-              {isRu ? "Заказать в WhatsApp" : isEn ? "Order via WhatsApp" : "Pesan via WhatsApp"}
+              <WhatsAppIcon />
+              <span>
+                {isRu
+                  ? "Заказать в WhatsApp"
+                  : isEn
+                    ? "Order via WhatsApp"
+                    : "Pesan via WhatsApp"}
+              </span>
             </button>
           </div>
 

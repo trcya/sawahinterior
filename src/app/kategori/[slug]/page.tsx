@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryView } from "@/components/CategoryView";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   CATEGORY_CARDS,
@@ -62,20 +63,7 @@ export default async function CategoryPage({
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior"
-            className="brand-logo brand-logo-footer"
-            width={160}
-            height={48}
-          />
-          <p className="footer-note">
-            &copy; {year} Sawah Interior &middot; Arsip Mebel Lawas Kayu Jati &amp; Rotan.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const metadata: Metadata = {
   title: "About — Sawah Interior | Bali",
@@ -290,9 +292,10 @@ export default function AboutPage() {
                 href={WA_COLLAB}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary"
+                className="btn btn-whatsapp"
               >
-                Jalin Kerjasama &#8599;
+                <WhatsAppIcon />
+                <span>Jalin Kerjasama</span>
               </a>
             </div>
 
@@ -359,20 +362,7 @@ export default function AboutPage() {
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior"
-            className="brand-logo brand-logo-footer"
-            width={160}
-            height={48}
-          />
-          <p className="footer-note">
-            &copy; {year} Sawah Interior &middot; Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

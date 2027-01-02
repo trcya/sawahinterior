@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductDetailView } from "@/components/ProductDetailView";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PRODUCTS, getProductById } from "@/data/products";
 
@@ -44,20 +45,7 @@ export default async function ProductDetailPage({
         </div>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior"
-            className="brand-logo brand-logo-footer"
-            width={160}
-            height={48}
-          />
-          <p className="footer-note">
-            &copy; {year} Sawah Interior &middot; Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

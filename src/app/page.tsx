@@ -1,6 +1,8 @@
 import { CatalogSection } from "@/components/CatalogSection";
 import { ContactForm } from "@/components/ContactForm";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export default function HomePage() {
   const year = new Date().getFullYear();
@@ -112,9 +114,10 @@ export default function HomePage() {
                 href="https://wa.me/6281236281209?text=Halo%20Sawah%20Interior%2C%20saya%20ingin%20menjalin%20kerjasama%20proyek%20interior."
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary"
+                className="btn btn-whatsapp"
               >
-                Jalin Kerjasama &rarr;
+                <WhatsAppIcon />
+                <span>Jalin Kerjasama</span>
               </a>
             </div>
           </div>
@@ -248,20 +251,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <img
-            src="/images/logo.webp"
-            alt="Sawah Interior"
-            className="brand-logo brand-logo-footer"
-            width={160}
-            height={48}
-          />
-          <p className="footer-note">
-            &copy; {year} Sawah Interior &middot; Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
