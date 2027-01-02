@@ -22,6 +22,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     product.sizes.length <= 1 ? 0 : 1
   ); // Default: Medium (or index 0 if single size)
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
+  const [useColorPhoto, setUseColorPhoto] = useState(true);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");
@@ -67,7 +68,10 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const addonsUnitTotal = selectedAddons.reduce((sum, a) => sum + a.priceValue, 0);
   const unitPrice = activeSize.priceValue + addonsUnitTotal;
   const totalPrice = unitPrice * qty;
-  const activePhoto = product.gallery[selectedImage] || product.image;
+  const activePhoto =
+    useColorPhoto && activeColor?.image
+      ? activeColor.image
+      : product.gallery[selectedImage] || product.image;
 
   const toggleAddon = (id: string) => {
     setSelectedAddonIds((prev) =>
@@ -181,10 +185,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               <button
                 key={`${src}-${idx}`}
                 type="button"
-                className={`pdp-thumb${selectedImage === idx ? " is-active" : ""}`}
-                onClick={() => setSelectedImage(idx)}
+                className={`pdp-thumb${selectedImage === idx && !(useColorPhoto && activeColor?.image) ? " is-active" : ""}`}
+                onClick={() => {
+                  setSelectedImage(idx);
+                  setUseColorPhoto(false);
+                }}
                 aria-label={`${isEn ? "View photo" : "Lihat foto"} ${idx + 1} ${product.title}`}
-                aria-pressed={selectedImage === idx}
+                aria-pressed={selectedImage === idx && !(useColorPhoto && activeColor?.image)}
               >
                 <img src={src} alt="" width={88} height={88} />
               </button>
@@ -286,6 +293,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                       className={`pdp-color-btn${isActive ? " is-active" : ""}`}
                       onClick={() => {
                         setSelectedColorIndex(idx);
+                        setUseColorPhoto(true);
                         setAddedNote("");
                       }}
                       aria-pressed={isActive}

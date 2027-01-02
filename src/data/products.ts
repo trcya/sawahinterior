@@ -30,6 +30,7 @@ export interface ProductColor {
   id: string;
   name: string;
   hex: string;
+  image?: string;
 }
 
 export interface Product {

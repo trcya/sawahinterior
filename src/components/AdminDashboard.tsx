@@ -1012,18 +1012,64 @@ export function AdminDashboard() {
     const id = `color-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setForm((prev) => ({
       ...prev,
-      colors: [...prev.colors, { id, name: "", hex: "#8b5a2b" }],
+      colors: [...prev.colors, { id, name: "", hex: "#8b5a2b", image: "" }],
     }));
   };
 
   const updateColorRow = (
     id: string,
-    patch: Partial<Pick<ProductColor, "name" | "hex">>
+    patch: Partial<Pick<ProductColor, "name" | "hex" | "image">>
   ) => {
     setForm((prev) => ({
       ...prev,
       colors: prev.colors.map((c) => (c.id === id ? { ...c, ...patch } : c)),
     }));
+  };
+
+  const handleColorImageUpload = async (
+    colorId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
+      return;
+    }
+    try {
+      const webpBlob = await convertToWebP(file);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        showToast(isEn ? "Converted WebP exceeds 1 MB" : "Hasil konversi WebP melebihi 1 MB");
+        return;
+      }
+      let finalUrl = "";
+      if (supabase) {
+        const path = `colors/color-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.webp`;
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
+        if (!upErr) {
+          finalUrl = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+        }
+      }
+      if (!finalUrl) {
+        finalUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Gagal membaca gambar"));
+          reader.readAsDataURL(webpBlob);
+        });
+      }
+      updateColorRow(colorId, { image: finalUrl });
+      showToast(
+        isEn
+          ? `Color photo converted to WebP (${Math.round(webpBlob.size / 1024)} KB)`
+          : `Foto warna diubah ke WebP (${Math.round(webpBlob.size / 1024)} KB)`
+      );
+    } catch {
+      showToast(isEn ? "Failed to upload color photo" : "Gagal memproses foto warna");
+    }
   };
 
   const removeColorRow = (id: string) => {
@@ -1145,6 +1191,7 @@ export function AdminDashboard() {
           id: c.id,
           name: c.name.trim(),
           hex: c.hex || "#8b5a2b",
+          ...(c.image?.trim() ? { image: c.image.trim() } : {}),
         }))
         .filter((c) => c.name.length > 0),
     };
@@ -2823,42 +2870,96 @@ export function AdminDashboard() {
                 ) : (
                   <div className="admin-addons-list">
                     {form.colors.map((color, idx) => (
-                      <div key={color.id} className="admin-color-row">
-                        <label className="field">
-                          <span>{isEn ? "Swatch" : "Warna"}</span>
-                          <input
-                            type="color"
-                            value={color.hex}
-                            onChange={(e) =>
-                              updateColorRow(color.id, { hex: e.target.value })
-                            }
-                            className="admin-color-picker"
-                            aria-label={`Color ${idx + 1}`}
-                          />
-                        </label>
-                        <label className="field">
-                          <span>
-                            {isEn ? `Color Name #${idx + 1}` : `Nama Warna #${idx + 1}`}
-                          </span>
-                          <input
-                            value={color.name}
-                            onChange={(e) =>
-                              updateColorRow(color.id, { name: e.target.value })
-                            }
-                            placeholder={
-                              isEn ? "e.g. Natural Teak" : "Contoh: Natural Teak"
-                            }
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className="admin-addon-remove"
-                          onClick={() => removeColorRow(color.id)}
-                          aria-label={isEn ? "Remove color" : "Hapus warna"}
-                          title={isEn ? "Remove color" : "Hapus warna"}
-                        >
-                          &times;
-                        </button>
+                      <div key={color.id} className="admin-color-card">
+                        <div className="admin-color-row">
+                          <label className="field">
+                            <span>{isEn ? "Swatch" : "Warna"}</span>
+                            <input
+                              type="color"
+                              value={color.hex}
+                              onChange={(e) =>
+                                updateColorRow(color.id, { hex: e.target.value })
+                              }
+                              className="admin-color-picker"
+                              aria-label={`Color ${idx + 1}`}
+                            />
+                          </label>
+                          <label className="field">
+                            <span>
+                              {isEn ? `Color Name #${idx + 1}` : `Nama Warna #${idx + 1}`}
+                            </span>
+                            <input
+                              value={color.name}
+                              onChange={(e) =>
+                                updateColorRow(color.id, { name: e.target.value })
+                              }
+                              placeholder={
+                                isEn ? "e.g. Natural Teak" : "Contoh: Natural Teak"
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="admin-addon-remove"
+                            onClick={() => removeColorRow(color.id)}
+                            aria-label={isEn ? "Remove color" : "Hapus warna"}
+                            title={isEn ? "Remove color" : "Hapus warna"}
+                          >
+                            &times;
+                          </button>
+                        </div>
+
+                        <div className="admin-color-media-row">
+                          {color.image ? (
+                            <div className="admin-color-thumb-wrap">
+                              <img src={color.image} alt={color.name || "Color"} />
+                              <button
+                                type="button"
+                                className="admin-color-clear"
+                                onClick={() => updateColorRow(color.id, { image: "" })}
+                                title={isEn ? "Clear photo" : "Hapus foto warna"}
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          ) : null}
+                          <label className="btn btn-ghost admin-color-upload-btn">
+                            <span>
+                              {color.image
+                                ? isEn
+                                  ? "Change Photo"
+                                  : "Ganti Foto"
+                                : isEn
+                                  ? "+ Photo for this color"
+                                  : "+ Foto Warna Ini"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={(e) => handleColorImageUpload(color.id, e)}
+                              hidden
+                            />
+                          </label>
+                          {form.gallery.length > 0 && (
+                            <select
+                              value={color.image || ""}
+                              onChange={(e) =>
+                                updateColorRow(color.id, { image: e.target.value })
+                              }
+                              aria-label={isEn ? "Pick from gallery" : "Pilih dari galeri"}
+                              className="admin-color-gallery-select"
+                            >
+                              <option value="">
+                                {isEn ? "— Pick from gallery —" : "— Pilih dari galeri —"}
+                              </option>
+                              {form.gallery.map((g, gi) => (
+                                <option key={`${g.slice(0, 20)}-${gi}`} value={g}>
+                                  {isEn ? `Gallery Photo #${gi + 1}` : `Foto Galeri #${gi + 1}`}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2992,8 +3093,14 @@ export function AdminDashboard() {
                   activeCategoryObj.subcategories.find(
                     (s) => s.key === form.subcategory
                   ) || activeCategoryObj.subcategories[0];
+                const validColors = form.colors.filter((c) => c.name.trim());
+                const activePreviewColor =
+                  validColors[previewColorIdx] || validColors[0] || null;
                 const previewImg =
-                  form.image.trim() || form.gallery[0] || "/images/decor.jpg";
+                  (previewMode === "detail" && activePreviewColor?.image) ||
+                  form.image.trim() ||
+                  form.gallery[0] ||
+                  "/images/decor.jpg";
                 const previewSizes =
                   form.sizeMode === "single"
                     ? [
