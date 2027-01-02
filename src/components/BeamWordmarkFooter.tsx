@@ -649,7 +649,8 @@ export default function BeamWordmarkFooter({
 
       <div
         ref={wordRef}
-        className="bwf-word"
+        className="bwf-word notranslate"
+        translate="no"
         style={{
           height: size
             ? wordHeight(size, base, cut)
