@@ -416,16 +416,27 @@ export function AdminDashboard() {
       categories.find((c) => c.key === catKey) ||
       CATEGORY_CARDS.find((c) => c.key === catKey) ||
       categories[0];
-    setEditingTile({ ...tile });
+    const defaultSubText = catObj
+      ? catObj.subcategories
+          .filter((s) => s.key !== "semua")
+          .map((s) => s.label)
+          .join(", ")
+      : "";
+    let restoredTile: CollectionTile | null = null;
+    let restoredSubText: string | null = null;
+    try {
+      const raw = localStorage.getItem(`sawah-admin-tile-draft-${tile.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { tile?: CollectionTile; subText?: string };
+        if (parsed?.tile) restoredTile = parsed.tile;
+        if (typeof parsed?.subText === "string") restoredSubText = parsed.subText;
+      }
+    } catch {
+      // Ignore corrupt draft
+    }
+    setEditingTile(restoredTile || { ...tile });
     setEditingTileCatKey(catKey);
-    setEditingTileSubText(
-      catObj
-        ? catObj.subcategories
-            .filter((s) => s.key !== "semua")
-            .map((s) => s.label)
-            .join(", ")
-        : ""
-    );
+    setEditingTileSubText(restoredSubText !== null ? restoredSubText : defaultSubText);
     tileDialogRef.current?.showModal();
   };
 
@@ -506,6 +517,11 @@ export function AdminDashboard() {
       }
     }
 
+    try {
+      localStorage.removeItem(`sawah-admin-tile-draft-${editingTile.id}`);
+    } catch {
+      // Ignore storage errors
+    }
     tileDialogRef.current?.close();
     showToast(isEn ? "Collection card & sub-categories updated" : "Kartu koleksi & sub-kategori diperbarui");
   };
@@ -1001,9 +1017,17 @@ export function AdminDashboard() {
     setTimeout(() => setToast(""), 3000);
   };
 
-  // Auto-save new product draft so accidental close/refresh never loses form data
+  // Auto-save new & edit product drafts so accidental close/refresh never loses form data
   useEffect(() => {
-    if (editingId !== null) return;
+    if (editingId !== null) {
+      if (!dialogRef.current?.open) return;
+      try {
+        localStorage.setItem(`sawah-admin-edit-product-${editingId}`, JSON.stringify(form));
+      } catch {
+        // Ignore storage errors
+      }
+      return;
+    }
     const isDirty =
       form.title.trim() !== "" ||
       form.desc.trim() !== "" ||
@@ -1020,6 +1044,32 @@ export function AdminDashboard() {
       // Ignore storage errors
     }
   }, [form, editingId]);
+
+  // Auto-save Collection Card edit draft
+  useEffect(() => {
+    if (!editingTile || !tileDialogRef.current?.open) return;
+    try {
+      localStorage.setItem(
+        `sawah-admin-tile-draft-${editingTile.id}`,
+        JSON.stringify({ tile: editingTile, subText: editingTileSubText })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [editingTile, editingTileSubText]);
+
+  // Auto-save Our Project draft
+  useEffect(() => {
+    if (!projectDialogRef.current?.open) return;
+    try {
+      localStorage.setItem(
+        `sawah-admin-project-draft-${editingProjectId || "new"}`,
+        JSON.stringify(projectForm)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [projectForm, editingProjectId]);
 
   const openNewProduct = () => {
     setEditingId(null);
@@ -1087,7 +1137,19 @@ export function AdminDashboard() {
               },
             ]
           : [];
-    setForm({
+    let restoredEdit: ProductFormState | null = null;
+    try {
+      const raw = localStorage.getItem(`sawah-admin-edit-product-${p.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ProductFormState>;
+        if (parsed && typeof parsed === "object") {
+          restoredEdit = { ...EMPTY_FORM, ...parsed };
+        }
+      }
+    } catch {
+      // Ignore corrupt draft
+    }
+    setForm(restoredEdit || {
       id: p.id,
       title: p.title,
       category: p.category,
@@ -1480,12 +1542,16 @@ export function AdminDashboard() {
       : [built, ...products];
 
     setProducts(next);
-    if (!editingId) {
-      try {
+    try {
+      if (editingId) {
+        localStorage.removeItem(`sawah-admin-edit-product-${editingId}`);
+      } else {
         localStorage.removeItem(STORAGE_KEY_PRODUCT_DRAFT);
-      } catch {
-        // Ignore storage errors
       }
+    } catch {
+      // Ignore storage errors
+    }
+    if (!editingId) {
       setHasDraft(false);
     }
     if (dbMode !== "supabase") {
@@ -1523,12 +1589,16 @@ export function AdminDashboard() {
 
     const next = products.filter((p) => p.id !== id);
     setProducts(next);
-    if (!editingId) {
-      try {
+    try {
+      if (editingId) {
+        localStorage.removeItem(`sawah-admin-edit-product-${editingId}`);
+      } else {
         localStorage.removeItem(STORAGE_KEY_PRODUCT_DRAFT);
-      } catch {
-        // Ignore storage errors
       }
+    } catch {
+      // Ignore storage errors
+    }
+    if (!editingId) {
       setHasDraft(false);
     }
     if (dbMode !== "supabase") {
@@ -3629,9 +3699,6 @@ export function AdminDashboard() {
         ref={catDialogRef}
         className="product-dialog admin-dialog"
         aria-labelledby="cat-dialog-title"
-        onClick={(e) => {
-          if (e.target === catDialogRef.current) catDialogRef.current?.close();
-        }}
       >
         <form className="admin-form" onSubmit={handleSaveCategory}>
           <div className="admin-panel-head">
@@ -3823,9 +3890,6 @@ export function AdminDashboard() {
         ref={tileDialogRef}
         className="product-dialog admin-dialog"
         aria-labelledby="tile-dialog-title"
-        onClick={(e) => {
-          if (e.target === tileDialogRef.current) tileDialogRef.current?.close();
-        }}
       >
         {editingTile && (
           <form className="admin-form" onSubmit={handleSaveTile}>
@@ -3925,9 +3989,6 @@ export function AdminDashboard() {
         ref={projectDialogRef}
         className="product-dialog admin-dialog"
         aria-labelledby="project-dialog-title"
-        onClick={(e) => {
-          if (e.target === projectDialogRef.current) projectDialogRef.current?.close();
-        }}
       >
         <form className="admin-form" onSubmit={handleSaveProject}>
           <div className="admin-panel-head">
