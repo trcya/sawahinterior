@@ -3704,6 +3704,24 @@ p {
   margin-top: 0.25rem;
 }
 
+.inv-sheet.is-exporting-pdf {
+  width: 794px !important;
+  max-width: 794px !important;
+  padding: 36px !important;
+  background: #ffffff !important;
+  color: #1f1813 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.inv-sheet.is-exporting-pdf .no-print {
+  display: none !important;
+}
+
+.inv-sheet.is-exporting-pdf .print-only {
+  display: inline !important;
+}
+
 .inv-sheet-foot {
   display: grid;
   grid-template-columns: 1.35fr 0.65fr;

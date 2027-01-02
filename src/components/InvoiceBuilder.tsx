@@ -226,59 +226,35 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
     const el = sheetRef.current;
     if (!el || downloadingPdf) return;
     setDownloadingPdf(true);
+    el.classList.add("is-exporting-pdf");
     try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import("html2canvas"),
+      await document.fonts?.ready;
+      const [{ toPng }, { jsPDF }] = await Promise.all([
+        import("html-to-image"),
         import("jspdf"),
       ]);
 
-      const canvas = await html2canvas(el, {
-        scale: 2,
-        windowWidth: 1200,
+      const imgData = await toPng(el, {
+        pixelRatio: 2,
         backgroundColor: "#ffffff",
-        useCORS: true,
-        ignoreElements: (node) =>
-          node instanceof HTMLElement && node.classList.contains("no-print"),
-        onclone: (clonedDoc) => {
-          clonedDoc.documentElement.setAttribute("data-theme", "light");
-          const clonedSheet = clonedDoc.getElementById("invoice-sheet");
-          if (clonedSheet) {
-            clonedSheet.querySelectorAll(".no-print").forEach((n) => n.remove());
-            clonedSheet.querySelectorAll<HTMLElement>(".print-only").forEach((p) => {
-              p.style.display = "inline";
-            });
-            const titleEl = clonedSheet.querySelector<HTMLElement>(".inv-title");
-            if (titleEl) {
-              titleEl.style.fontSize = "44px";
-              titleEl.style.lineHeight = "1.2";
-              titleEl.style.marginBottom = "10px";
-            }
-            clonedSheet.style.width = "794px";
-            clonedSheet.style.maxWidth = "794px";
-            clonedSheet.style.margin = "0";
-            clonedSheet.style.padding = "36px";
-            clonedSheet.style.background = "#ffffff";
-            clonedSheet.style.color = "#1f1813";
-            clonedSheet.style.border = "none";
-            clonedSheet.style.boxShadow = "none";
-            clonedSheet.style.overflow = "visible";
-
-            clonedDoc.body.style.background = "#ffffff";
-            clonedDoc.body.style.margin = "0";
-            clonedDoc.body.style.padding = "0";
-            clonedDoc.body.innerHTML = "";
-            clonedDoc.body.appendChild(clonedSheet);
-          }
-        },
+        cacheBust: true,
+        filter: (node) =>
+          !(node instanceof HTMLElement && node.classList.contains("no-print")),
       });
 
-      const imgData = canvas.toDataURL("image/png");
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Gagal merender invoice"));
+        img.src = imgData;
+      });
+
       const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const margin = 8;
       const maxW = pageWidth - margin * 2;
-      const imgH = (canvas.height * maxW) / canvas.width;
+      const imgH = (img.naturalHeight * maxW) / img.naturalWidth;
 
       if (imgH <= pageHeight - margin * 2) {
         pdf.addImage(imgData, "PNG", margin, margin, maxW, imgH, undefined, "FAST");
@@ -292,6 +268,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
       const safeNo = (invoiceNo || "Sawah-Interior").replace(/[^a-zA-Z0-9_-]+/g, "-");
       pdf.save(`Invoice-${safeNo}.pdf`);
     } finally {
+      el.classList.remove("is-exporting-pdf");
       setDownloadingPdf(false);
     }
   };
