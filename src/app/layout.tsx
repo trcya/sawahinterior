@@ -19,13 +19,51 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Sawah Interior — Custom Lighting & Furniture | Est. 2005 Bali",
+  metadataBase: new URL("https://www.sawahinterior.com"),
+  title:
+    "Sawah Interior — Custom Lighting & Furniture Workshop Bali | Est. 2005",
   description:
-    "Berdiri sejak 2005 di Kerobokan, Badung, Bali. Toko dan workshop furniture custom, aksesoris interior, serta lampu hias berbahan kayu, kain, rotan, rotan sintetis, dan benang.",
+    "Custom lighting & furniture workshop in Kerobokan, Badung, Bali since 2005. Handcrafted rattan pendant lamps, teak dining tables, lounge chairs, mirrors & bespoke interior decor.",
+  keywords: [
+    "workshop bali",
+    "furniture workshop bali",
+    "custom lighting bali",
+    "lampu rotan bali",
+    "custom furniture kerobokan",
+    "sawah interior bali",
+  ],
+  openGraph: {
+    title: "Sawah Interior — Custom Lighting & Furniture Workshop Bali",
+    description:
+      "Handcrafted custom lighting, rattan lamps, and teak furniture from our Kerobokan, Bali workshop since 2005.",
+    url: "https://www.sawahinterior.com",
+    siteName: "Sawah Interior",
+    type: "website",
+  },
   icons: {
     icon: [{ url: "/icon.webp", type: "image/webp" }],
     shortcut: [{ url: "/icon.webp", type: "image/webp" }],
     apple: [{ url: "/icon.webp", type: "image/webp" }],
+  },
+};
+
+const localBusinessJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FurnitureStore",
+  name: "Sawah Interior",
+  url: "https://www.sawahinterior.com",
+  image: "https://www.sawahinterior.com/images/sawah-now.webp",
+  telephone: "+62-812-3628-1209",
+  email: "halo@sawahinterior.id",
+  foundingDate: "2005",
+  description:
+    "Custom lighting & furniture workshop in Kerobokan, Badung, Bali specializing in rattan lamps, teak furniture, mirrors, and bespoke interior decor.",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Jl. Raya Kedampang No. 80, Kerobokan Kelod",
+    addressLocality: "Badung",
+    addressRegion: "Bali",
+    addressCountry: "ID",
   },
 };
 
@@ -65,6 +103,12 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(localBusinessJsonLd),
+          }}
+        />
       </head>
       <body>
         <LanguageProvider>{children}</LanguageProvider>
