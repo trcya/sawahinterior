@@ -77,6 +77,7 @@ export type FooterCredit = {
   label: string;
   href?: string;
   tail?: string;
+  icon?: React.ReactNode;
 };
 
 export type BeamWordmarkFooterProps = {
@@ -249,7 +250,10 @@ const CSS =
   ".bwf-tip::after{content:'';position:absolute;left:50%;bottom:100%;margin-left:-4px;border:4px solid transparent;border-bottom-color:rgba(var(--bwf-acc),.95)}" +
   ".bwf-soc:hover .bwf-tip,.bwf-soc:focus-visible .bwf-tip{opacity:1;translate:-50% 0}" +
   ".bwf-credits{margin-top:21px;font-size:14px;line-height:1.5;color:var(--bwf-muted)}" +
-  ".bwf-credits p+p{margin-top:2px}" +
+  ".bwf-credits p{color:var(--bwf-muted);display:flex;align-items:flex-start;gap:8px}" +
+  ".bwf-credits p+p{margin-top:6px}" +
+  ".bwf-credit-ico{flex-shrink:0;margin-top:3px;color:rgb(var(--bwf-acc))}" +
+  ".bwf-credit-ico svg{width:14px;height:14px}" +
   ".bwf-credits b{font-weight:400;color:var(--bwf-ink)}" +
   ".bwf-credits a{color:var(--bwf-ink);background:linear-gradient(rgb(var(--bwf-acc)),rgb(var(--bwf-acc))) 0 100%/0 1px no-repeat;transition:background-size .35s cubic-bezier(.2,.8,.2,1),color .25s}" +
   ".bwf-credits a:hover,.bwf-credits a:focus-visible{background-size:100% 1px;color:#fff;outline:none}" +
@@ -580,21 +584,28 @@ export default function BeamWordmarkFooter({
             <div className="bwf-credits">
               {credit.map((c, i) => (
                 <p key={i} className="bwf-fade" style={delay()}>
-                  {c.lead}
-                  {c.href ? (
-                    <a
-                      href={c.href}
-                      onClick={(e) => follow(e, c.label, c.href)}
-                      {...(/^https?:/.test(c.href)
-                        ? { target: "_blank", rel: "noreferrer" }
-                        : {})}
-                    >
-                      {c.label}
-                    </a>
-                  ) : (
-                    <b>{c.label}</b>
+                  {c.icon && (
+                    <span className="bwf-credit-ico" aria-hidden="true">
+                      {c.icon}
+                    </span>
                   )}
-                  {c.tail}
+                  <span>
+                    {c.lead}
+                    {c.href ? (
+                      <a
+                        href={c.href}
+                        onClick={(e) => follow(e, c.label, c.href)}
+                        {...(/^https?:/.test(c.href)
+                          ? { target: "_blank", rel: "noreferrer" }
+                          : {})}
+                      >
+                        {c.label}
+                      </a>
+                    ) : (
+                      <b>{c.label}</b>
+                    )}
+                    {c.tail}
+                  </span>
                 </p>
               ))}
             </div>

@@ -19,9 +19,9 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Sawah Interior — Furniture Custom, Aksesoris & Lampu Hias | Bali",
+  title: "Sawah Interior — Custom Lighting & Furniture | Est. 2005 Bali",
   description:
-    "Toko dan workshop furniture custom, aksesoris interior, serta lampu hias berbahan kayu, kain, rotan, rotan sintetis, dan benang di Kerobokan, Badung, Bali.",
+    "Berdiri sejak 2005 di Kerobokan, Badung, Bali. Toko dan workshop furniture custom, aksesoris interior, serta lampu hias berbahan kayu, kain, rotan, rotan sintetis, dan benang.",
   icons: {
     icon: [{ url: "/icon.webp", type: "image/webp" }],
     shortcut: [{ url: "/icon.webp", type: "image/webp" }],

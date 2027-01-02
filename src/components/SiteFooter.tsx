@@ -60,7 +60,7 @@ export function SiteFooter() {
       wordmark="SAWAH INTERIOR"
       logoSrc="/images/logo.webp"
       cut={0.04}
-      company="Sawah Interior · Bali"
+      company="Sawah Interior · Est. 2005 · Bali"
       background="#4a070d"
       ink="#f5efe1"
       muted="#f5efe1"
@@ -96,13 +96,26 @@ export function SiteFooter() {
       ]}
       credits={[
         {
+          icon: (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+              <circle cx="12" cy="11" r="2.2" />
+            </svg>
+          ),
           lead: "Workshop: ",
           label: "Jl. Raya Kedampang No. 80, Kerobokan Kelod, Bali",
         },
         {
-          lead: "Custom Lighting & Furniture · ",
+          icon: <svg viewBox="0 0 24 24">{WHATSAPP_PATH}</svg>,
+          lead: "Phone / WhatsApp: ",
           label: "+62 812-3628-1209",
           href: "https://wa.me/6281236281209",
+        },
+        {
+          icon: <svg viewBox="0 0 24 24">{GMAIL_ICON}</svg>,
+          lead: "Gmail: ",
+          label: "sawahinterior01@gmail.com",
+          href: "mailto:sawahinterior01@gmail.com",
         },
       ]}
       columns={[

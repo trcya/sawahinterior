@@ -33,6 +33,14 @@ const COPY = {
       "Custom Design",
     ],
     projectTitle: "Our Project",
+    visitEyebrow: "VISIT OUR WORKSHOP · EST. 2005",
+    visitTitle: "Visit Our Showroom & Workshop in Bali",
+    visitDesc:
+      "See our materials in person and discuss your custom dimensions, finishing, and design directly with our workshop team.",
+    visitAddress: "Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali",
+    visitHours: "Monday – Sunday, 09:00 – 18:00 WITA",
+    visitMaps: "Open Google Maps →",
+    visitWa: "Chat via WhatsApp",
   },
   id: {
     collabEyebrow: "INTERIOR DESIGNER COLLABORATION",
@@ -61,6 +69,14 @@ const COPY = {
       "Custom Design",
     ],
     projectTitle: "Our Project",
+    visitEyebrow: "KUNJUNGI WORKSHOP KAMI · EST. 2005",
+    visitTitle: "Kunjungi Toko & Workshop Kami di Bali",
+    visitDesc:
+      "Lihat langsung pilihan material kami dan diskusikan desain, ukuran, serta finishing custom bersama tim workshop kami.",
+    visitAddress: "Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali",
+    visitHours: "Senin – Minggu, 09.00 – 18.00 WITA",
+    visitMaps: "Buka Google Maps →",
+    visitWa: "Chat via WhatsApp",
   },
   ru: {
     collabEyebrow: "СОТРУДНИЧЕСТВО С ДИЗАЙНЕРАМИ",
@@ -89,6 +105,14 @@ const COPY = {
       "Индивидуальный дизайн",
     ],
     projectTitle: "Наши проекты",
+    visitEyebrow: "НАША МАСТЕРСКАЯ · С 2005 ГОДА",
+    visitTitle: "Посетите наш шоурум и мастерскую на Бали",
+    visitDesc:
+      "Оцените материалы вживую и обсудите размеры, отделку и индивидуальный дизайн напрямую с нашими мастерами.",
+    visitAddress: "Jl. Raya Kedampang No. 80, Kerobokan Kelod, Badung, Bali",
+    visitHours: "Пн – Вс, 09:00 – 18:00 WITA",
+    visitMaps: "Открыть Google Maps →",
+    visitWa: "Написать в WhatsApp",
   },
 };
 
@@ -242,6 +266,56 @@ export function HomeSections() {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Band 4: Visit Our Workshop */}
+      <section className="section">
+        <ScrollReveal className="container custom-cta-grid">
+          <div className="custom-cta-media">
+            <img
+              src="/images/sawah-now.webp"
+              alt="Toko & Workshop Sawah Interior Kerobokan, Bali"
+              width={720}
+              height={480}
+              loading="lazy"
+            />
+          </div>
+
+          <div>
+            <p className="eyebrow">{t.visitEyebrow}</p>
+            <h2>{t.visitTitle}</h2>
+            <p>{t.visitDesc}</p>
+            <ul className="contact-list" style={{ marginBottom: "1.5rem" }}>
+              <li>
+                <strong>{lang === "ru" ? "Адрес:" : lang === "id" ? "Alamat:" : "Address:"}</strong>{" "}
+                {t.visitAddress}
+              </li>
+              <li>
+                <strong>{lang === "ru" ? "Часы работы:" : lang === "id" ? "Jam Buka:" : "Hours:"}</strong>{" "}
+                {t.visitHours}
+              </li>
+            </ul>
+            <div className="hero-actions">
+              <a
+                href={`https://wa.me/6281236281209?text=${encodeURIComponent(t.waText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-whatsapp"
+              >
+                <WhatsAppIcon />
+                <span>{t.visitWa}</span>
+              </a>
+              <a
+                href="https://www.google.com/maps/search/?api=1&query=Jl.+Raya+Kedampang+No.+80,+Kerobokan+Kelod,+Badung,+Bali"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost"
+              >
+                {t.visitMaps}
+              </a>
+            </div>
+          </div>
+        </ScrollReveal>
       </section>
     </>
   );

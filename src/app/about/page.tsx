@@ -4,9 +4,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const metadata: Metadata = {
-  title: "About — Sawah Interior | Bali",
+  title: "About — Sawah Interior | Est. 2005 · Bali",
   description:
-    "Sawah Interior adalah studio lighting dan custom interior di Bali yang menghadirkan produk dengan desain timeless, fungsional, dan sesuai karakter ruang.",
+    "Berdiri sejak 2005 di Kerobokan, Bali. Sawah Interior adalah studio lighting dan custom interior yang menghadirkan produk dengan desain timeless, fungsional, dan sesuai karakter ruang.",
 };
 
 const WA_COLLAB =
@@ -216,29 +216,39 @@ export default function AboutPage() {
       <SiteHeader />
 
       <main>
-        {/* 1. Simple Hero */}
+        {/* 1. Simple Hero with original 2005 workshop photo */}
         <section className="custom-hero">
           <div className="container custom-hero-grid">
             <div>
-              <p className="eyebrow">ABOUT SAWAH INTERIOR</p>
+              <p className="eyebrow">ABOUT SAWAH INTERIOR &middot; EST. 2005</p>
               <h1>Tentang Sawah Interior</h1>
               <p className="custom-hero-lead">
-                Sawah Interior adalah studio lighting dan custom interior yang
-                menghadirkan produk dengan desain timeless, fungsional, dan
-                sesuai karakter ruang.
+                Berdiri sejak 2005, Sawah Interior adalah studio lighting dan
+                custom interior yang menghadirkan produk dengan desain timeless,
+                fungsional, dan sesuai karakter ruang.
               </p>
               <a href="#proses" className="btn btn-primary">
                 Lihat Proses Kami &rarr;
               </a>
             </div>
-            <div className="custom-hero-media">
+            <figure className="custom-hero-media" style={{ margin: 0 }}>
               <img
-                src="/images/table.jpg"
-                alt="Ruang makan dan lampu gantung Sawah Interior"
+                src="/images/sawah-now.webp"
+                alt="Toko & Workshop Sawah Interior terbaru di Kerobokan, Bali"
                 width={720}
                 height={540}
               />
-            </div>
+              <figcaption
+                style={{
+                  marginTop: "0.55rem",
+                  fontSize: "0.8rem",
+                  fontStyle: "italic",
+                  color: "var(--ink-muted)",
+                }}
+              >
+                Toko &amp; Workshop Sawah Interior Saat Ini &middot; Kerobokan, Bali
+              </figcaption>
+            </figure>
           </div>
         </section>
 
@@ -336,18 +346,28 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* 5. Craftsmanship in Every Detail */}
+        {/* 5. Craftsmanship in Every Detail + original 2005 photo */}
         <section className="section section-tinted">
           <div className="container custom-cta-grid">
-            <div className="custom-cta-media">
+            <figure className="custom-cta-media" style={{ margin: 0 }}>
               <img
-                src="/images/lamp-pendant.jpg"
-                alt="Detail anyaman rotan Sawah Interior"
+                src="/images/sawah-2005.webp"
+                alt="Arsip workshop pertama Sawah Interior di tepi sawah tahun 2005"
                 width={720}
                 height={480}
                 loading="lazy"
               />
-            </div>
+              <figcaption
+                style={{
+                  marginTop: "0.55rem",
+                  fontSize: "0.8rem",
+                  fontStyle: "italic",
+                  color: "var(--ink-muted)",
+                }}
+              >
+                Arsip Toko &amp; Workshop Pertama Sawah Interior &middot; Est. 2005
+              </figcaption>
+            </figure>
             <div>
               <h2>
                 <em>Craftsmanship in Every Detail</em>
