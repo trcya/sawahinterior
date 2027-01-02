@@ -1,114 +1,125 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CATEGORY_CARDS, type CategoryInfo } from "@/data/products";
-import { supabase } from "@/lib/supabase";
 import { useLang } from "./LanguageProvider";
 
-const STORAGE_KEY_CATEGORIES = "sawah-admin-categories";
+const LIGHTING_COLLECTION = [
+  {
+    title: "PENDANT LAMP",
+    href: "/kategori/lampu",
+    image: "/images/lamp-pendant.jpg",
+  },
+  {
+    title: "TABLE LAMP",
+    href: "/kategori/lampu",
+    image: "/images/decor.jpg",
+  },
+  {
+    title: "STANDING LAMP",
+    href: "/kategori/lampu",
+    image: "/images/decor.jpg",
+  },
+  {
+    title: "WALL LAMP",
+    href: "/kategori/lampu",
+    image: "/images/decor.jpg",
+  },
+];
+
+const OBJECT_COLLECTION = [
+  {
+    title: "TABLE",
+    href: "/kategori/meja",
+    image: "/images/table.jpg",
+  },
+  {
+    title: "CHAIR",
+    href: "/kategori/kursi",
+    image: "/images/chair.jpg",
+  },
+  {
+    title: "MIRROR",
+    href: "/custom",
+    image: "/images/cabinet.jpg",
+  },
+  {
+    title: "WALL DECOR",
+    href: "/custom",
+    image: "/images/hero.jpg",
+  },
+];
 
 export function CatalogSection() {
   const { lang } = useLang();
-  const isEn = lang === "en";
   const isRu = lang === "ru";
+  const isId = lang === "id";
 
-  const [categories, setCategories] = useState<CategoryInfo[]>(CATEGORY_CARDS);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadCategories() {
-      let loadedCats = false;
-
-      if (supabase) {
-        const { data, error } = await supabase
-          .from("categories")
-          .select("*")
-          .order("created_at", { ascending: true });
-
-        if (!active) return;
-
-        if (!error && data && data.length > 0) {
-          setCategories(data as CategoryInfo[]);
-          loadedCats = true;
-        }
-      }
-
-      if (!active || loadedCats) return;
-
-      try {
-        const savedCats = localStorage.getItem(STORAGE_KEY_CATEGORIES);
-        if (savedCats) {
-          const parsed = JSON.parse(savedCats) as CategoryInfo[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setCategories(parsed);
-          }
-        }
-      } catch {
-        // Ignore corrupt storage
-      }
-    }
-
-    loadCategories();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const viewAllLabel = isRu ? "СМОТРЕТЬ ВСЕ" : isId ? "LIHAT SEMUA" : "VIEW ALL";
+  const viewProductLabel = isRu
+    ? "СМОТРЕТЬ →"
+    : isId
+      ? "LIHAT PRODUK →"
+      : "VIEW PRODUCT →";
 
   return (
-    <section id="kategori" className="section section-tinted section-archival">
-      <div className="container">
-        <div className="archival-head">
-          <p className="eyebrow">
-            {isRu
-              ? "Раздел I · Архив"
-              : isEn
-                ? "Part I · Curated Archive"
-                : "Bagian I · Arsip Pilihan"}
-          </p>
-          <h2>{isRu ? "Категории" : "Our Category"}</h2>
-          <p className="archival-sub">
-            {isRu
-              ? "Выберите категорию ниже, чтобы открыть её страницу и подкатегории."
-              : isEn
-                ? "Select a category below to open its dedicated page and sub-categories."
-                : "Pilih kategori di bawah untuk membuka halaman khusus beserta sub-kategorinya."}
-          </p>
-        </div>
+    <section id="kategori" className="section">
+      <div className="container collection-rows">
+        {/* Row 1: LIGHTING COLLECTION */}
+        <div className="collection-row">
+          <div className="collection-head">
+            <h2>{isRu ? "КОЛЛЕКЦИЯ ОСВЕЩЕНИЯ" : "LIGHTING COLLECTION"}</h2>
+            <Link href="/kategori/lampu" className="collection-view-all">
+              {viewAllLabel}
+            </Link>
+          </div>
 
-        <div className="category-grid">
-          {categories.map((cat) => (
-            <Link
-              key={cat.key}
-              href={`/kategori/${cat.key}`}
-              className="category-card"
-              aria-label={`${isEn ? "Open category" : "Buka halaman kategori"} ${cat.label}`}
-            >
-              <div className="category-media">
+          <div className="collection-grid">
+            {LIGHTING_COLLECTION.map((item) => (
+              <Link key={item.title} href={item.href} className="collection-tile">
                 <img
-                  src={cat.image}
-                  alt={cat.alt || cat.label}
+                  src={item.image}
+                  alt={item.title}
                   width={480}
                   height={600}
                   loading="lazy"
-                  style={{ objectPosition: cat.imagePosition || "50% 50%" }}
                 />
-              </div>
-              <div className="category-meta">
-                <span className="category-roman">No. {cat.roman}</span>
-                <h3>{cat.label}</h3>
-                <p>{cat.subtitle}</p>
-                <span className="category-link-cue">
-                  {isRu
-                    ? "Открыть →"
-                    : isEn
-                      ? "Open archive →"
-                      : "Buka arsip →"}
-                </span>
-              </div>
+                <div className="collection-tile-veil" aria-hidden="true" />
+                <div className="collection-tile-label">
+                  <h3>{item.title}</h3>
+                  <span>{viewProductLabel}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Row 2: OBJECT COLLECTION */}
+        <div className="collection-row">
+          <div className="collection-head">
+            <h2>{isRu ? "КОЛЛЕКЦИЯ ОБЪЕКТОВ" : "OBJECT COLLECTION"}</h2>
+            <Link href="/kategori/meja" className="collection-view-all">
+              {viewAllLabel}
             </Link>
-          ))}
+          </div>
+
+          <div className="collection-grid">
+            {OBJECT_COLLECTION.map((item) => (
+              <Link key={item.title} href={item.href} className="collection-tile">
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  width={480}
+                  height={600}
+                  loading="lazy"
+                />
+                <div className="collection-tile-veil" aria-hidden="true" />
+                <div className="collection-tile-label">
+                  <h3>{item.title}</h3>
+                  <span>{viewProductLabel}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
     </section>

@@ -71,7 +71,19 @@ export function SiteHeader() {
       }`}
     >
       <div className="container header-inner header-inner-centered">
-        <div className="header-spacer" aria-hidden="true" />
+        {isHome ? (
+          <div className="header-spacer" aria-hidden="true" />
+        ) : (
+          <Link href="/" className="brand" aria-label="Sawah Interior">
+            <img
+              src="/images/logo.webp"
+              alt="Sawah Interior — Custom Interior & Furniture"
+              className="brand-logo"
+              width={180}
+              height={54}
+            />
+          </Link>
+        )}
 
         <nav className="site-nav" aria-label={t.aria}>
           {/* LIGHTING dropdown */}
@@ -109,7 +121,7 @@ export function SiteHeader() {
           </div>
 
           <Link href="/custom">{t.moreCustom}</Link>
-          <Link href="/#tentang">{t.about}</Link>
+          <Link href="/about">{t.about}</Link>
           <Link href="/#kontak">{t.contact}</Link>
         </nav>
 

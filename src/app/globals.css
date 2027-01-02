@@ -112,21 +112,6 @@ p {
   white-space: nowrap;
 }
 
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  background: var(--ink);
-  color: var(--bg);
-  padding: 0.75rem 1.25rem;
-  z-index: 100;
-}
-
-.skip-link:focus {
-  left: 1rem;
-  top: 1rem;
-}
-
 .container {
   width: min(100% - 2rem, var(--container));
   margin-inline: auto;
@@ -3125,17 +3110,36 @@ p {
   text-align: center;
 }
 
-.custom-step-num {
+.custom-step-icon {
   display: inline-grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3.1rem;
+  height: 3.1rem;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  font-family: var(--font-serif), Georgia, serif;
-  font-size: 1.05rem;
+  background: var(--surface);
   color: var(--accent);
-  margin-bottom: 0.75rem;
+  margin: 0 auto 0.55rem;
+}
+
+.custom-step-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+
+.custom-flex-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  margin-bottom: 0.65rem;
 }
 
 .custom-step h3 {
@@ -3224,6 +3228,365 @@ p {
   .custom-steps,
   .custom-flex-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   About Page (/about) — simple clean layout
+   ========================================================================== */
+.about-values-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem 1.5rem;
+  text-align: center;
+}
+
+.about-value-item h3 {
+  font-size: 1.2rem;
+  margin: 0 0 0.4rem;
+}
+
+.about-value-item p {
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.about-collab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 0.75fr;
+  gap: clamp(1.75rem, 4vw, 3rem);
+  align-items: center;
+}
+
+.about-collab-grid h2 {
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  margin-bottom: 0.75rem;
+}
+
+.about-partner-list {
+  list-style: none;
+  padding: 0 0 0 1.5rem;
+  margin: 0;
+  border-left: 1px solid var(--border-strong);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.about-partner-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+
+.about-partner-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+@media (max-width: 960px) {
+  .about-values-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .about-collab-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-partner-list {
+    padding: 1.25rem 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border-strong);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .about-values-grid,
+  .about-partner-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Landing Page: Lighting Collection & Object Collection Rows
+   ========================================================================== */
+.collection-rows {
+  display: grid;
+  gap: clamp(3.5rem, 6vw, 5rem);
+}
+
+.collection-row {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.collection-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.collection-head h2 {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0;
+  color: var(--ink);
+}
+
+.collection-view-all {
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  transition: color 0.2s ease;
+}
+
+.collection-view-all:hover {
+  color: var(--ink);
+}
+
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.collection-tile {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background: var(--surface-alt);
+}
+
+.collection-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
+}
+
+.collection-tile-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(24, 19, 14, 0.15) 0%,
+    rgba(24, 19, 14, 0.45) 100%
+  );
+  transition: background-color 0.25s ease, opacity 0.25s ease;
+}
+
+.collection-tile:hover .collection-tile-veil {
+  opacity: 0.78;
+}
+
+.collection-tile-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem;
+  color: #ffffff;
+  z-index: 2;
+}
+
+.collection-tile-label h3 {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.96rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0 0 0.45rem;
+  color: #ffffff;
+}
+
+.collection-tile-label span {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+  padding-bottom: 0.15rem;
+}
+
+@media (max-width: 960px) {
+  .collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .collection-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Landing Page: Collaboration + More Custom Strip + 5-col Our Project
+   ========================================================================== */
+.home-collab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 0.9fr;
+  gap: clamp(1.5rem, 3.5vw, 2.75rem);
+  align-items: center;
+}
+
+.home-collab-media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  filter: none;
+}
+
+.home-collab-copy h2 {
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  margin-bottom: 0.75rem;
+}
+
+.home-collab-copy p:last-child {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.home-collab-points {
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--border-strong);
+  display: grid;
+  gap: 1.15rem;
+}
+
+.home-collab-points ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.home-collab-points li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.home-collab-points li svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.home-more-custom {
+  display: grid;
+  grid-template-columns: 0.85fr 1.85fr;
+  gap: clamp(1.75rem, 4vw, 3rem);
+  align-items: center;
+}
+
+.home-more-head h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+  margin-bottom: 0.6rem;
+}
+
+.home-more-head p:last-of-type {
+  font-size: 0.92rem;
+  margin-bottom: 1.25rem;
+}
+
+.home-more-icons {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.home-more-item {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.65rem;
+  text-align: center;
+  padding: 1rem 0.45rem;
+  border-left: 1px solid var(--border);
+  color: var(--ink);
+  transition: background-color 0.2s ease;
+}
+
+.home-more-item:hover {
+  background: var(--surface-alt);
+}
+
+.home-more-item svg {
+  color: var(--accent);
+}
+
+.home-more-item span {
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.home-project-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.home-project-tile {
+  display: block;
+  overflow: hidden;
+  background: var(--surface);
+  aspect-ratio: 1 / 1;
+}
+
+.home-project-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
+}
+
+@media (max-width: 1020px) {
+  .home-collab-grid,
+  .home-more-custom {
+    grid-template-columns: 1fr;
+  }
+
+  .home-collab-points {
+    padding: 1.25rem 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .home-more-icons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-project-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .home-more-icons,
+  .home-project-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-more-item {
+    border-left: none;
+    border-top: 1px solid var(--border);
   }
 }
 

@@ -43,6 +43,118 @@ const SERVICES = [
   },
 ];
 
+function StepIcon({ index }: { index: number }) {
+  const props = {
+    viewBox: "0 0 24 24",
+    width: 22,
+    height: 22,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+
+  if (index === 0) {
+    // Konsultasi: chat bubble
+    return (
+      <svg {...props}>
+        <path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L3 21l1.5-5.5A8.5 8.5 0 1 1 21 12z" />
+        <path d="M8 12h.01M12 12h.01M16 12h.01" />
+      </svg>
+    );
+  }
+  if (index === 1) {
+    // Penawaran & Desain: document
+    return (
+      <svg {...props}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6M8 13h8M8 17h5" />
+      </svg>
+    );
+  }
+  if (index === 2) {
+    // Produksi: gear
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </svg>
+    );
+  }
+  if (index === 3) {
+    // Quality Check: shield check
+    return (
+      <svg {...props}>
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+  }
+  // Pengiriman & Instalasi: truck
+  return (
+    <svg {...props}>
+      <rect x="1" y="3" width="15" height="13" />
+      <path d="M16 8h4l3 3v5h-7V8z" />
+      <circle cx="5.5" cy="18.5" r="2.5" />
+      <circle cx="18.5" cy="18.5" r="2.5" />
+    </svg>
+  );
+}
+
+function FlexIcon({ index }: { index: number }) {
+  const props = {
+    viewBox: "0 0 24 24",
+    width: 20,
+    height: 20,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+
+  if (index === 0) {
+    // Material: layers / weave
+    return (
+      <svg {...props}>
+        <path d="m12 2 9 4.5-9 4.5L3 6.5 12 2z" />
+        <path d="m3 12 9 4.5 9-4.5" />
+        <path d="m3 17.5 9 4.5 9-4.5" />
+      </svg>
+    );
+  }
+  if (index === 1) {
+    // Ukuran: ruler / dimensions
+    return (
+      <svg {...props}>
+        <path d="M21 6H3v12h18V6z" />
+        <path d="M7 6v4M11 6v3M15 6v4M19 6v3" />
+      </svg>
+    );
+  }
+  if (index === 2) {
+    // Finishing: swatch / brush
+    return (
+      <svg {...props}>
+        <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+        <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+        <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+        <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z" />
+      </svg>
+    );
+  }
+  // Desain: pencil
+  return (
+    <svg {...props}>
+      <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+    </svg>
+  );
+}
+
 const STEPS = [
   {
     num: "01",
@@ -102,7 +214,7 @@ export default function CustomPage() {
                 rel="noopener noreferrer"
                 className="btn btn-primary"
               >
-                Konsultasi Custom &nearr;
+                Konsultasi Custom &#8599;
               </a>
             </div>
             <div className="custom-hero-media">
@@ -153,9 +265,12 @@ export default function CustomPage() {
             </div>
 
             <ol className="custom-steps">
-              {STEPS.map((step) => (
+              {STEPS.map((step, idx) => (
                 <li key={step.num} className="custom-step">
-                  <span className="custom-step-num">{step.num}</span>
+                  <span className="custom-step-icon">
+                    <StepIcon index={idx} />
+                  </span>
+                  <span className="custom-step-label">{step.num}</span>
                   <h3>{step.title}</h3>
                   <p>{step.desc}</p>
                 </li>
@@ -174,8 +289,11 @@ export default function CustomPage() {
               </div>
 
               <div className="custom-flex-grid">
-                {FLEX_ITEMS.map((item) => (
+                {FLEX_ITEMS.map((item, idx) => (
                   <div key={item.title} className="custom-flex-item">
+                    <span className="custom-flex-icon">
+                      <FlexIcon index={idx} />
+                    </span>
                     <h3>{item.title}</h3>
                     <p>{item.desc}</p>
                   </div>
@@ -210,7 +328,7 @@ export default function CustomPage() {
                 rel="noopener noreferrer"
                 className="btn btn-primary"
               >
-                Konsultasi Sekarang &nearr;
+                Hubungi via WhatsApp &#8599;
               </a>
             </div>
           </div>
