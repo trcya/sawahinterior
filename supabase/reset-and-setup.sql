@@ -10,6 +10,7 @@
 -- =========================================================================
 
 -- 1. Hapus tabel lama agar bersih dari awal
+drop table if exists public.projects cascade;
 drop table if exists public.inquiries cascade;
 drop table if exists public.products cascade;
 drop table if exists public.categories cascade;
@@ -65,10 +66,24 @@ create table public.inquiries (
   created_at timestamptz not null default now()
 );
 
+-- 4b. Buat tabel PROJECTS (Our Project)
+create table public.projects (
+  id text primary key,
+  roman text not null default 'I',
+  title text not null,
+  type text not null default '',
+  scope text not null default '',
+  year text not null default '2026',
+  image text not null default '/images/hero.jpg',
+  alt text not null default '',
+  created_at timestamptz not null default now()
+);
+
 -- 5. Aktifkan Row Level Security (RLS)
 alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.inquiries enable row level security;
+alter table public.projects enable row level security;
 
 -- Policies: CATEGORIES
 create policy "Public can read categories"
@@ -87,6 +102,16 @@ create policy "Public can read products"
 
 create policy "Authenticated manage products"
   on public.products for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+-- Policies: PROJECTS
+create policy "Public can read projects"
+  on public.projects for select
+  using (true);
+
+create policy "Authenticated manage projects"
+  on public.projects for all
   using (auth.role() = 'authenticated')
   with check (auth.role() = 'authenticated');
 

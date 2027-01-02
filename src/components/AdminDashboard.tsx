@@ -14,6 +14,11 @@ import {
   type Product,
   type ProductAddon,
 } from "@/data/products";
+import {
+  DEFAULT_PROJECTS,
+  STORAGE_KEY_PROJECTS,
+  type ProjectItem,
+} from "@/data/projects";
 import { supabase } from "@/lib/supabase";
 import { ImageCropModal } from "./ImageCropModal";
 import { InvoiceBuilder } from "./InvoiceBuilder";
@@ -21,7 +26,7 @@ import { useLang } from "./LanguageProvider";
 import { LangToggle } from "./LangToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
-type Tab = "overview" | "products" | "categories" | "inquiries" | "invoice";
+type Tab = "overview" | "products" | "categories" | "projects" | "inquiries" | "invoice";
 type InquiryStatus = "pending" | "quoted" | "completed";
 
 interface Inquiry {
@@ -275,6 +280,7 @@ export function AdminDashboard() {
   const [tab, setTab] = useState<Tab>("overview");
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [categories, setCategories] = useState<CategoryInfo[]>(CATEGORY_CARDS);
+  const [projectsList, setProjectsList] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
   const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
   const [editingTile, setEditingTile] = useState<CollectionTile | null>(null);
   const tileDialogRef = useRef<HTMLDialogElement>(null);
@@ -305,6 +311,21 @@ export function AdminDashboard() {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const catDialogRef = useRef<HTMLDialogElement>(null);
+  const projectDialogRef = useRef<HTMLDialogElement>(null);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [projectForm, setProjectForm] = useState<ProjectItem>({
+    id: "",
+    roman: "V",
+    title: "",
+    type: "",
+    scope: "",
+    year: String(new Date().getFullYear()),
+    image: "/images/hero.jpg",
+    alt: "",
+  });
+  const [projectUploadStatus, setProjectUploadStatus] = useState("");
+  const [projectUploadError, setProjectUploadError] = useState("");
+  const [projectUploading, setProjectUploading] = useState(false);
 
   const openCropper = (src: string, target: "category" | "product" | "tile") => {
     setCropState({ open: true, src, target });
@@ -716,16 +737,28 @@ export function AdminDashboard() {
         return;
       }
 
-      const [prodRes, inqRes, catRes] = await Promise.all([
+      const [prodRes, inqRes, catRes, projRes] = await Promise.all([
         supabase.from("products").select("*").order("created_at", { ascending: false }),
         supabase.from("inquiries").select("*").order("created_at", { ascending: false }),
         supabase.from("categories").select("*").order("created_at", { ascending: true }),
+        supabase.from("projects").select("*").order("created_at", { ascending: true }),
       ]);
 
       if (!active) return;
 
       if (!catRes.error && catRes.data && catRes.data.length > 0) {
         setCategories(catRes.data as CategoryInfo[]);
+      }
+
+      if (!projRes.error && projRes.data && projRes.data.length > 0) {
+        setProjectsList(projRes.data as ProjectItem[]);
+      } else {
+        try {
+          const savedProj = localStorage.getItem(STORAGE_KEY_PROJECTS);
+          if (savedProj) setProjectsList(JSON.parse(savedProj));
+        } catch {
+          // Ignore storage errors
+        }
       }
 
       if (!prodRes.error && !inqRes.error) {
@@ -757,6 +790,8 @@ export function AdminDashboard() {
         if (savedCats) setCategories(JSON.parse(savedCats));
         const savedTiles = localStorage.getItem(STORAGE_KEY_TILES);
         if (savedTiles) setTiles(JSON.parse(savedTiles));
+        const savedProj = localStorage.getItem(STORAGE_KEY_PROJECTS);
+        if (savedProj) setProjectsList(JSON.parse(savedProj));
       } catch {
         // Ignore storage errors
       }
@@ -1034,6 +1069,165 @@ export function AdminDashboard() {
     return s === "pending" ? "Menunggu" : s === "quoted" ? "Penawaran" : "Selesai";
   };
 
+  const openNewProject = () => {
+    setEditingProjectId(null);
+    setProjectUploadError("");
+    setProjectUploadStatus("");
+    const romanList = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+    setProjectForm({
+      id: "",
+      roman: romanList[projectsList.length] || String(projectsList.length + 1),
+      title: "",
+      type: "",
+      scope: "",
+      year: String(new Date().getFullYear()),
+      image: "/images/hero.jpg",
+      alt: "",
+    });
+    projectDialogRef.current?.showModal();
+  };
+
+  const openEditProject = (proj: ProjectItem) => {
+    setEditingProjectId(proj.id);
+    setProjectUploadError("");
+    setProjectUploadStatus("");
+    setProjectForm({ ...proj });
+    projectDialogRef.current?.showModal();
+  };
+
+  const handleProjectImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setProjectUploadError("");
+    setProjectUploadStatus("");
+
+    if (!file.type.startsWith("image/")) {
+      setProjectUploadError(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setProjectUploadError(isEn ? "File exceeds 1 MB limit" : "Ukuran file melebihi batas 1 MB");
+      return;
+    }
+
+    setProjectUploading(true);
+    try {
+      const webpBlob = await convertToWebP(file);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        setProjectUploadError(isEn ? "Converted image still exceeds 1 MB" : "Hasil WebP masih melebihi 1 MB");
+        return;
+      }
+
+      let finalUrl = "";
+      if (supabase) {
+        const path = `projects/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.webp`;
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
+        if (!upErr) {
+          const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+          finalUrl = data.publicUrl;
+        }
+      }
+
+      if (!finalUrl) {
+        finalUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Gagal membaca data gambar"));
+          reader.readAsDataURL(webpBlob);
+        });
+      }
+
+      setProjectForm((prev) => ({ ...prev, image: finalUrl }));
+      setProjectUploadStatus(
+        isEn
+          ? `Converted to WebP (${Math.round(webpBlob.size / 1024)} KB)`
+          : `Berhasil diubah ke WebP (${Math.round(webpBlob.size / 1024)} KB)`
+      );
+    } catch (err) {
+      setProjectUploadError(err instanceof Error ? err.message : "Gagal mengunggah foto");
+    } finally {
+      setProjectUploading(false);
+    }
+  };
+
+  const handleSaveProject = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const slug =
+      editingProjectId ||
+      projectForm.title
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") ||
+      `project-${Date.now()}`;
+
+    const built: ProjectItem = {
+      id: slug,
+      roman: projectForm.roman.trim() || "I",
+      title: projectForm.title.trim(),
+      type: projectForm.type.trim() || "Custom Interior",
+      scope: projectForm.scope.trim(),
+      year: projectForm.year.trim() || String(new Date().getFullYear()),
+      image: projectForm.image.trim() || "/images/hero.jpg",
+      alt: projectForm.alt.trim() || `${projectForm.title.trim()} — Sawah Interior`,
+    };
+
+    const next = editingProjectId
+      ? projectsList.map((p) => (p.id === editingProjectId ? built : p))
+      : [...projectsList, built];
+
+    if (dbMode === "supabase" && supabase) {
+      const { error } = await supabase.from("projects").upsert(built);
+      if (error) {
+        showToast(
+          isEn
+            ? `Saved locally (run SQL for projects table: ${error.message})`
+            : `Tersimpan lokal (jalankan SQL tabel projects di Supabase)`
+        );
+      }
+    }
+
+    setProjectsList(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(
+      editingProjectId
+        ? isEn
+          ? "Project updated"
+          : "Project diperbarui"
+        : isEn
+          ? "Project added"
+          : "Project ditambahkan"
+    );
+    projectDialogRef.current?.close();
+  };
+
+  const handleDeleteProject = async (id: string, title: string) => {
+    const ok = window.confirm(
+      isEn ? `Delete project "${title}"?` : `Hapus project "${title}"?`
+    );
+    if (!ok) return;
+
+    if (dbMode === "supabase" && supabase) {
+      await supabase.from("projects").delete().eq("id", id);
+    }
+
+    const next = projectsList.filter((p) => p.id !== id);
+    setProjectsList(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(isEn ? "Project deleted" : "Project dihapus");
+  };
+
   return (
     <div className="admin-shell">
       {/* Sidebar */}
@@ -1057,6 +1251,7 @@ export function AdminDashboard() {
               { id: "overview", label: isEn ? "Dashboard" : "Ringkasan" },
               { id: "products", label: isEn ? "Products" : "Produk" },
               { id: "categories", label: isEn ? "Categories" : "Kategori" },
+              { id: "projects", label: "Our Project" },
               { id: "inquiries", label: isEn ? "Inquiries" : "Pesanan WA" },
               { id: "invoice", label: isEn ? "Invoice / Receipt" : "Buat Invoice" },
             ] as { id: Tab; label: string }[]
@@ -1101,6 +1296,7 @@ export function AdminDashboard() {
               {tab === "overview" && (isEn ? "Dashboard Overview" : "Ringkasan Toko")}
               {tab === "products" && (isEn ? "Products Manager" : "Kelola Produk")}
               {tab === "categories" && (isEn ? "Categories Archive" : "Arsip Kategori")}
+              {tab === "projects" && (isEn ? "Our Project Portfolio" : "Kelola Our Project")}
               {tab === "inquiries" && (isEn ? "Customer Inquiries" : "Pesanan & Pertanyaan")}
               {tab === "invoice" && (isEn ? "Invoice Generator" : "Buat Invoice / Nota")}
             </h1>
@@ -1494,6 +1690,65 @@ export function AdminDashboard() {
                   </article>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: OUR PROJECT */}
+        {tab === "projects" && (
+          <div className="admin-content">
+            <div className="admin-toolbar">
+              <p className="admin-cat-note" style={{ margin: 0 }}>
+                {isEn
+                  ? "Projects managed here appear on both the Home Page strip and the /project portfolio page."
+                  : "Project yang ditambahkan atau diubah di sini otomatis tampil di halaman Home dan halaman Our Project (/project)."}
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={openNewProject}
+              >
+                + {isEn ? "Add Project" : "Tambah Project"}
+              </button>
+            </div>
+
+            <div className="admin-cat-grid">
+              {projectsList.map((proj) => (
+                <article key={proj.id} className="admin-cat-card">
+                  <div className="admin-cat-media">
+                    <img
+                      src={proj.image || "/images/hero.jpg"}
+                      alt={proj.alt || proj.title}
+                    />
+                  </div>
+                  <div className="admin-cat-body">
+                    <p className="eyebrow">
+                      No. {proj.roman} &middot; {proj.type} &middot; {proj.year}
+                    </p>
+                    <h3>{proj.title}</h3>
+                    <p>{proj.scope}</p>
+                    <div className="admin-row-actions">
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => openEditProject(proj)}
+                      >
+                        {isEn ? "Edit" : "Ubah"}
+                      </button>
+                      <button
+                        type="button"
+                        className="link-btn admin-delete-btn"
+                        onClick={() => handleDeleteProject(proj.id, proj.title)}
+                      >
+                        {isEn ? "Delete" : "Hapus"}
+                      </button>
+                      <Link href="/project" className="link-btn">
+                        {isEn ? "View →" : "Lihat →"}
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         )}
@@ -2426,6 +2681,152 @@ export function AdminDashboard() {
             </div>
           </form>
         )}
+      </dialog>
+
+      {/* Native <dialog> Add/Edit Our Project Modal */}
+      <dialog
+        ref={projectDialogRef}
+        className="product-dialog admin-dialog"
+        aria-labelledby="project-dialog-title"
+        onClick={(e) => {
+          if (e.target === projectDialogRef.current) projectDialogRef.current?.close();
+        }}
+      >
+        <form className="admin-form" onSubmit={handleSaveProject}>
+          <div className="admin-panel-head">
+            <h2 id="project-dialog-title">
+              {editingProjectId
+                ? isEn
+                  ? "Edit Project"
+                  : "Ubah Project"
+                : isEn
+                  ? "Add New Project"
+                  : "Tambah Project Baru"}
+            </h2>
+            <button
+              type="button"
+              className="dialog-close"
+              aria-label="Close"
+              onClick={() => projectDialogRef.current?.close()}
+            >
+              &times;
+            </button>
+          </div>
+
+          <div className="admin-form-grid">
+            <label className="field">
+              <span>{isEn ? "Roman / No." : "Nomor Urut (Romawi)"}</span>
+              <input
+                required
+                value={projectForm.roman}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, roman: e.target.value })
+                }
+                placeholder="V"
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Year" : "Tahun"}</span>
+              <input
+                required
+                value={projectForm.year}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, year: e.target.value })
+                }
+                placeholder="2026"
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Project Title" : "Nama Project"}</span>
+              <input
+                required
+                value={projectForm.title}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, title: e.target.value })
+                }
+                placeholder="Villa Uma — Canggu"
+              />
+            </label>
+
+            <label className="field">
+              <span>{isEn ? "Project Type" : "Tipe / Kategori Project"}</span>
+              <input
+                required
+                value={projectForm.type}
+                onChange={(e) =>
+                  setProjectForm({ ...projectForm, type: e.target.value })
+                }
+                placeholder="Private Villa · Commercial"
+              />
+            </label>
+          </div>
+
+          <label className="field">
+            <span>{isEn ? "Scope / Details" : "Deskripsi / Lingkup Pekerjaan"}</span>
+            <textarea
+              rows={3}
+              required
+              value={projectForm.scope}
+              onChange={(e) =>
+                setProjectForm({ ...projectForm, scope: e.target.value })
+              }
+              placeholder="Custom lounge chairs, rattan pendant lamps & teak coffee tables"
+            />
+          </label>
+
+          <div className="field">
+            <span>
+              {isEn
+                ? "Project Photo (Max 1 MB · Auto WebP)"
+                : "Foto Project (Maks 1 MB · Otomatis WebP)"}
+            </span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleProjectImageUpload}
+              disabled={projectUploading}
+              className="admin-file-input"
+            />
+            {projectUploadError && (
+              <p className="admin-upload-error" role="alert">
+                {projectUploadError}
+              </p>
+            )}
+            {projectUploadStatus && (
+              <p className="admin-upload-ok" role="status">
+                {projectUploadStatus}
+              </p>
+            )}
+            {projectForm.image && (
+              <div className="admin-upload-preview">
+                <img src={projectForm.image} alt={projectForm.title || "Project"} />
+                <input
+                  value={projectForm.image}
+                  onChange={(e) =>
+                    setProjectForm({ ...projectForm, image: e.target.value })
+                  }
+                  placeholder="/images/hero.jpg"
+                  aria-label="Project image URL"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="admin-form-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => projectDialogRef.current?.close()}
+            >
+              {isEn ? "Cancel" : "Batal"}
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {isEn ? "Save Project" : "Simpan Project"}
+            </button>
+          </div>
+        </form>
       </dialog>
 
       <ImageCropModal

@@ -1,6 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  DEFAULT_PROJECTS,
+  STORAGE_KEY_PROJECTS,
+  type ProjectItem,
+} from "@/data/projects";
+import { supabase } from "@/lib/supabase";
 import { useLang } from "./LanguageProvider";
 import { ScrollReveal } from "./ScrollReveal";
 import { WhatsAppIcon } from "./WhatsAppIcon";
@@ -119,6 +126,39 @@ const COPY = {
 export function HomeSections() {
   const { lang } = useLang();
   const t = COPY[lang];
+  const [projects, setProjects] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("projects")
+          .select("*")
+          .order("created_at", { ascending: true });
+        if (!active) return;
+        if (!error && data && data.length > 0) {
+          setProjects(data as ProjectItem[]);
+          return;
+        }
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_PROJECTS);
+        if (saved && active) {
+          const parsed = JSON.parse(saved) as ProjectItem[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setProjects(parsed);
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <>
@@ -245,18 +285,12 @@ export function HomeSections() {
           </ScrollReveal>
 
           <div className="home-project-strip">
-            {[
-              { src: "/images/hero.jpg", alt: "Proyek Villa Uma Canggu" },
-              { src: "/images/table.jpg", alt: "Proyek Kafe Padi Kerobokan" },
-              { src: "/images/sofa.jpg", alt: "Proyek Rumah Senja Ubud" },
-              { src: "/images/lamp-pendant.jpg", alt: "Proyek Resto Langit Seminyak" },
-              { src: "/images/chair.jpg", alt: "Proyek Custom Chair Bali" },
-            ].map((proj, idx) => (
-              <ScrollReveal key={idx} delayMs={idx * 70}>
+            {projects.slice(0, 5).map((proj, idx) => (
+              <ScrollReveal key={proj.id} delayMs={idx * 70}>
                 <Link href="/project" className="home-project-tile">
                   <img
-                    src={proj.src}
-                    alt={proj.alt}
+                    src={proj.image || "/images/hero.jpg"}
+                    alt={proj.alt || proj.title}
                     width={360}
                     height={360}
                     loading="lazy"
