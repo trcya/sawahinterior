@@ -21,6 +21,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const [sizeIndex, setSizeIndex] = useState(
     product.sizes.length <= 1 ? 0 : 1
   ); // Default: Medium (or index 0 if single size)
+  const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");
@@ -59,6 +60,8 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const handlePanEnd = () => setDragging(false);
 
   const activeSize = product.sizes[sizeIndex] || product.sizes[0];
+  const availableColors = product.colors || [];
+  const activeColor = availableColors[selectedColorIndex] || availableColors[0] || null;
   const availableAddons = product.addons || [];
   const selectedAddons = availableAddons.filter((a) => selectedAddonIds.includes(a.id));
   const addonsUnitTotal = selectedAddons.reduce((sum, a) => sum + a.priceValue, 0);
@@ -74,6 +77,10 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   };
 
   const buildWhatsAppMessage = () => {
+    const colorLineRu = activeColor ? `- Цвет: ${activeColor.name}` : null;
+    const colorLineEn = activeColor ? `- Color: ${activeColor.name}` : null;
+    const colorLineId = activeColor ? `- Warna: ${activeColor.name}` : null;
+
     const addonLineRu = selectedAddons.length
       ? `- Дополнения: ${selectedAddons.map((a) => `${a.label} (+${formatPrice(a.priceValue)})`).join(", ")}`
       : null;
@@ -92,6 +99,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Детали заказа:",
         `- Товар: ${product.title}`,
         `- Размер: ${activeSize.label} (${activeSize.dimensi})`,
+        ...(colorLineRu ? [colorLineRu] : []),
         ...(addonLineRu ? [addonLineRu] : []),
         `- Количество: ${qty}`,
         `- Примерная сумма: ${formatPrice(totalPrice)}`,
@@ -108,6 +116,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Order Details:",
         `- Product: ${product.title}`,
         `- Size: ${activeSize.label} (${activeSize.dimensi})`,
+        ...(colorLineEn ? [colorLineEn] : []),
         ...(addonLineEn ? [addonLineEn] : []),
         `- Quantity: ${qty}`,
         `- Estimated Total: ${formatPrice(totalPrice)}`,
@@ -123,6 +132,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       "Detail Pesanan:",
       `- Produk: ${product.title}`,
       `- Ukuran: ${activeSize.label} (${activeSize.dimensi})`,
+      ...(colorLineId ? [colorLineId] : []),
       ...(addonLineId ? [addonLineId] : []),
       `- Jumlah: ${qty}`,
       `- Estimasi Total: ${formatPrice(totalPrice)}`,
@@ -255,6 +265,43 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               })}
             </div>
           </div>
+
+          {availableColors.length > 0 && (
+            <div className="pdp-color-block">
+              <p className="pdp-label">
+                {isRu ? "ЦВЕТ" : isEn ? "COLOR" : "WARNA"}
+                {activeColor ? ` · ${activeColor.name}` : ""}
+              </p>
+              <div
+                className="pdp-color-list"
+                role="group"
+                aria-label={isEn ? "Select product color" : "Pilih warna produk"}
+              >
+                {availableColors.map((color, idx) => {
+                  const isActive = idx === selectedColorIndex;
+                  return (
+                    <button
+                      key={color.id}
+                      type="button"
+                      className={`pdp-color-btn${isActive ? " is-active" : ""}`}
+                      onClick={() => {
+                        setSelectedColorIndex(idx);
+                        setAddedNote("");
+                      }}
+                      aria-pressed={isActive}
+                    >
+                      <span
+                        className="pdp-color-swatch"
+                        style={{ backgroundColor: color.hex }}
+                        aria-hidden="true"
+                      />
+                      <span>{color.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {availableAddons.length > 0 && (
             <div className="pdp-addon-block">

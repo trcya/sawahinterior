@@ -13,6 +13,7 @@ import {
   type CollectionTile,
   type Product,
   type ProductAddon,
+  type ProductColor,
 } from "@/data/products";
 import {
   DEFAULT_PROJECTS,
@@ -49,6 +50,7 @@ interface Inquiry {
 }
 
 const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
+const STORAGE_KEY_PRODUCT_DRAFT = "sawah-admin-product-draft";
 const STORAGE_KEY_INQUIRIES = "sawah-admin-inquiries";
 const STORAGE_KEY_CATEGORIES = "sawah-admin-categories";
 const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
@@ -160,6 +162,7 @@ interface DbProductRow {
   alt: string;
   sizes: Product["sizes"];
   addons?: ProductAddon[] | null;
+  colors?: ProductColor[] | null;
 }
 
 function rowToProduct(row: DbProductRow): Product {
@@ -183,6 +186,7 @@ function rowToProduct(row: DbProductRow): Product {
     alt: row.alt,
     sizes: row.sizes || [],
     addons: Array.isArray(row.addons) ? row.addons : [],
+    colors: Array.isArray(row.colors) ? row.colors : [],
   };
 }
 
@@ -207,6 +211,7 @@ function productToRow(p: Product): DbProductRow {
     alt: p.alt,
     sizes: p.sizes,
     addons: p.addons || [],
+    colors: p.colors || [],
   };
 }
 
@@ -232,6 +237,7 @@ interface ProductFormState {
   image: string;
   gallery: string[];
   addons: ProductAddon[];
+  colors: ProductColor[];
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -256,6 +262,7 @@ const EMPTY_FORM: ProductFormState = {
   image: "/images/lamp-pendant.jpg",
   gallery: ["/images/lamp-pendant.jpg"],
   addons: [],
+  colors: [],
 };
 
 const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
@@ -334,6 +341,8 @@ export function AdminDashboard() {
   const [previewSizeKey, setPreviewSizeKey] = useState<"small" | "medium" | "large" | "standard">("medium");
   const [previewMode, setPreviewMode] = useState<"detail" | "card">("detail");
   const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
+  const [previewColorIdx, setPreviewColorIdx] = useState(0);
+  const [hasDraft, setHasDraft] = useState(false);
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
   const [catForm, setCatForm] = useState<CategoryFormState>(EMPTY_CAT_FORM);
   const [catUploadStatus, setCatUploadStatus] = useState("");
@@ -906,15 +915,62 @@ export function AdminDashboard() {
     setTimeout(() => setToast(""), 3000);
   };
 
+  // Auto-save new product draft so accidental close/refresh never loses form data
+  useEffect(() => {
+    if (editingId !== null) return;
+    const isDirty =
+      form.title.trim() !== "" ||
+      form.desc.trim() !== "" ||
+      form.addons.length > 0 ||
+      form.colors.length > 0 ||
+      form.image !== EMPTY_FORM.image ||
+      form.gallery.length > 1;
+    if (!isDirty) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_PRODUCT_DRAFT, JSON.stringify(form));
+      setHasDraft(true);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [form, editingId]);
+
   const openNewProduct = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    let restored: ProductFormState | null = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_PRODUCT_DRAFT);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ProductFormState>;
+        if (parsed && typeof parsed === "object") {
+          restored = { ...EMPTY_FORM, ...parsed };
+        }
+      }
+    } catch {
+      // Ignore corrupt draft
+    }
+    setForm(restored || EMPTY_FORM);
+    setHasDraft(Boolean(restored));
     setPreviewSizeKey("medium");
     setPreviewMode("detail");
     setPreviewAddonIds([]);
+    setPreviewColorIdx(0);
     setUploadError("");
     setUploadStatus("");
     dialogRef.current?.showModal();
+  };
+
+  const resetProductDraft = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_PRODUCT_DRAFT);
+    } catch {
+      // Ignore storage errors
+    }
+    setForm(EMPTY_FORM);
+    setHasDraft(false);
+    setPreviewSizeKey("medium");
+    setPreviewAddonIds([]);
+    setPreviewColorIdx(0);
+    showToast(isEn ? "Form cleared" : "Form direset");
   };
 
   const openEditProduct = (p: Product) => {
@@ -922,6 +978,7 @@ export function AdminDashboard() {
     setPreviewSizeKey("medium");
     setPreviewMode("detail");
     setPreviewAddonIds([]);
+    setPreviewColorIdx(0);
     setUploadError("");
     setUploadStatus("");
     setForm({
@@ -946,8 +1003,35 @@ export function AdminDashboard() {
       image: p.image,
       gallery: p.gallery.length ? p.gallery : [p.image],
       addons: Array.isArray(p.addons) ? p.addons.map((a) => ({ ...a })) : [],
+      colors: Array.isArray(p.colors) ? p.colors.map((c) => ({ ...c })) : [],
     });
     dialogRef.current?.showModal();
+  };
+
+  const addColorRow = () => {
+    const id = `color-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setForm((prev) => ({
+      ...prev,
+      colors: [...prev.colors, { id, name: "", hex: "#8b5a2b" }],
+    }));
+  };
+
+  const updateColorRow = (
+    id: string,
+    patch: Partial<Pick<ProductColor, "name" | "hex">>
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const removeColorRow = (id: string) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.filter((c) => c.id !== id),
+    }));
+    setPreviewColorIdx(0);
   };
 
   const addAddonRow = () => {
@@ -1056,23 +1140,30 @@ export function AdminDashboard() {
           priceValue: Math.max(0, Number(a.priceValue) || 0),
         }))
         .filter((a) => a.label.length > 0),
+      colors: form.colors
+        .map((c) => ({
+          id: c.id,
+          name: c.name.trim(),
+          hex: c.hex || "#8b5a2b",
+        }))
+        .filter((c) => c.name.length > 0),
     };
 
     if (dbMode === "supabase" && supabase) {
       const row = productToRow(built);
       const { error } = await supabase.from("products").upsert(row);
       if (error) {
-        if (error.message.includes("addons")) {
-          const { addons: _omit, ...rowWithoutAddons } = row;
-          const retry = await supabase.from("products").upsert(rowWithoutAddons);
+        if (error.message.includes("addons") || error.message.includes("colors")) {
+          const { addons: _omitA, colors: _omitC, ...rowBase } = row;
+          const retry = await supabase.from("products").upsert(rowBase);
           if (retry.error) {
             showToast(`Error Supabase: ${retry.error.message}`);
             return;
           }
           showToast(
             isEn
-              ? "Saved (run SQL migration to persist add-ons in Supabase)"
-              : "Tersimpan (jalankan SQL kolom addons di Supabase agar add-on tersimpan di DB)"
+              ? "Saved (run SQL migration for addons/colors columns in Supabase)"
+              : "Tersimpan (jalankan SQL kolom addons & colors di Supabase)"
           );
         } else {
           showToast(`Error Supabase: ${error.message}`);
@@ -1086,6 +1177,14 @@ export function AdminDashboard() {
       : [built, ...products];
 
     setProducts(next);
+    if (!editingId) {
+      try {
+        localStorage.removeItem(STORAGE_KEY_PRODUCT_DRAFT);
+      } catch {
+        // Ignore storage errors
+      }
+      setHasDraft(false);
+    }
     if (dbMode !== "supabase") {
       try {
         localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(next));
@@ -1121,6 +1220,14 @@ export function AdminDashboard() {
 
     const next = products.filter((p) => p.id !== id);
     setProducts(next);
+    if (!editingId) {
+      try {
+        localStorage.removeItem(STORAGE_KEY_PRODUCT_DRAFT);
+      } catch {
+        // Ignore storage errors
+      }
+      setHasDraft(false);
+    }
     if (dbMode !== "supabase") {
       try {
         localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(next));
@@ -2352,21 +2459,30 @@ export function AdminDashboard() {
         ref={dialogRef}
         className="product-dialog admin-dialog admin-product-dialog"
         aria-labelledby="admin-dialog-title"
-        onClick={(e) => {
-          if (e.target === dialogRef.current) dialogRef.current?.close();
-        }}
       >
         <form className="admin-form" onSubmit={handleSaveProduct}>
           <div className="admin-panel-head">
-            <h2 id="admin-dialog-title">
-              {editingId
-                ? isEn
-                  ? "Edit Product"
-                  : "Ubah Produk"
-                : isEn
-                  ? "Add New Product"
-                  : "Tambah Produk Baru"}
-            </h2>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              <h2 id="admin-dialog-title">
+                {editingId
+                  ? isEn
+                    ? "Edit Product"
+                    : "Ubah Produk"
+                  : isEn
+                    ? "Add New Product"
+                    : "Tambah Produk Baru"}
+              </h2>
+              {!editingId && hasDraft && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "0.25rem 0.65rem", fontSize: "0.74rem" }}
+                  onClick={resetProductDraft}
+                >
+                  {isEn ? "Clear Draft" : "Reset Draft"}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               className="dialog-close"
@@ -2683,6 +2799,72 @@ export function AdminDashboard() {
                 )}
               </div>
 
+              {/* Custom Color Options Editor */}
+              <div className="admin-addons-box">
+                <div className="admin-addons-head">
+                  <span className="admin-sizes-heading">
+                    {isEn ? "Color Options (Optional · Customizable)" : "Pilihan Warna (Opsional · Bisa Diedit)"}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost admin-addon-add-btn"
+                    onClick={addColorRow}
+                  >
+                    + {isEn ? "Add Color" : "Tambah Warna"}
+                  </button>
+                </div>
+
+                {form.colors.length === 0 ? (
+                  <p className="admin-addons-empty">
+                    {isEn
+                      ? "No color variants yet. Click + Add Color to let customers choose colors (e.g. Natural Teak, Walnut, Whitewash)."
+                      : "Belum ada pilihan warna. Klik + Tambah Warna agar pembeli bisa memilih warna (mis. Natural Teak, Walnut, Whitewash)."}
+                  </p>
+                ) : (
+                  <div className="admin-addons-list">
+                    {form.colors.map((color, idx) => (
+                      <div key={color.id} className="admin-color-row">
+                        <label className="field">
+                          <span>{isEn ? "Swatch" : "Warna"}</span>
+                          <input
+                            type="color"
+                            value={color.hex}
+                            onChange={(e) =>
+                              updateColorRow(color.id, { hex: e.target.value })
+                            }
+                            className="admin-color-picker"
+                            aria-label={`Color ${idx + 1}`}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>
+                            {isEn ? `Color Name #${idx + 1}` : `Nama Warna #${idx + 1}`}
+                          </span>
+                          <input
+                            value={color.name}
+                            onChange={(e) =>
+                              updateColorRow(color.id, { name: e.target.value })
+                            }
+                            placeholder={
+                              isEn ? "e.g. Natural Teak" : "Contoh: Natural Teak"
+                            }
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="admin-addon-remove"
+                          onClick={() => removeColorRow(color.id)}
+                          aria-label={isEn ? "Remove color" : "Hapus warna"}
+                          title={isEn ? "Remove color" : "Hapus warna"}
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="field">
                 <span>
                   {isEn
@@ -2928,6 +3110,33 @@ export function AdminDashboard() {
                           ))}
                         </div>
                       </div>
+
+                      {form.colors.some((c) => c.name.trim()) && (
+                        <div className="admin-preview-size-group">
+                          <span className="admin-preview-size-label">
+                            {isEn ? "Color" : "Warna"}
+                          </span>
+                          <div className="admin-preview-colors">
+                            {form.colors
+                              .filter((c) => c.name.trim())
+                              .map((color, idx) => (
+                                <button
+                                  key={color.id}
+                                  type="button"
+                                  className={`admin-preview-color-chip${idx === previewColorIdx ? " is-active" : ""}`}
+                                  onClick={() => setPreviewColorIdx(idx)}
+                                >
+                                  <span
+                                    className="pdp-color-swatch"
+                                    style={{ backgroundColor: color.hex }}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{color.name}</span>
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                      )}
 
                       {validAddons.length > 0 && (
                         <div className="admin-preview-size-group">

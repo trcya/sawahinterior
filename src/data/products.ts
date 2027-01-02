@@ -26,6 +26,12 @@ export interface ProductAddon {
   priceValue: number;
 }
 
+export interface ProductColor {
+  id: string;
+  name: string;
+  hex: string;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -46,6 +52,7 @@ export interface Product {
   alt: string;
   sizes: ProductSize[];
   addons?: ProductAddon[];
+  colors?: ProductColor[];
 }
 
 export interface CategoryInfo {
