@@ -34,8 +34,14 @@ create policy "Public can read projects"
 drop policy if exists "Authenticated manage projects" on public.projects;
 create policy "Authenticated manage projects"
   on public.projects for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  )
+  with check (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
 
 -- 3. Buat tabel site_settings untuk Background Hero & Koleksi Home (jika belum ada)
 create table if not exists public.site_settings (
@@ -54,5 +60,82 @@ create policy "Public can read site_settings"
 drop policy if exists "Authenticated manage site_settings" on public.site_settings;
 create policy "Authenticated manage site_settings"
   on public.site_settings for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  )
+  with check (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+-- 4. Perketat RLS tabel & Storage agar hanya email admin resmi yang bisa ubah/hapus data
+drop policy if exists "Authenticated manage categories" on public.categories;
+create policy "Authenticated manage categories"
+  on public.categories for all
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  )
+  with check (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated manage products" on public.products;
+create policy "Authenticated manage products"
+  on public.products for all
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  )
+  with check (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated read inquiries" on public.inquiries;
+create policy "Authenticated read inquiries"
+  on public.inquiries for select
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated update inquiries" on public.inquiries;
+create policy "Authenticated update inquiries"
+  on public.inquiries for update
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  )
+  with check (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated delete inquiries" on public.inquiries;
+create policy "Authenticated delete inquiries"
+  on public.inquiries for delete
+  using (
+    auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated upload product images" on storage.objects;
+create policy "Authenticated upload product images"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'product-images'
+    and auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );
+
+drop policy if exists "Authenticated delete product images" on storage.objects;
+create policy "Authenticated delete product images"
+  on storage.objects for delete
+  using (
+    bucket_id = 'product-images'
+    and auth.role() = 'authenticated'
+    and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
+  );

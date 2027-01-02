@@ -4,6 +4,21 @@ import { supabase } from "./supabase";
 export const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
 export const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
 
+export function sanitizeImageUrl(url?: string | null, fallback = "/images/decor.jpg"): string {
+  const clean = (url || "").trim();
+  if (!clean) return fallback;
+  if (
+    clean.startsWith("/") ||
+    clean.startsWith("https://") ||
+    clean.startsWith("http://") ||
+    clean.startsWith("data:image/") ||
+    clean.startsWith("blob:")
+  ) {
+    return clean;
+  }
+  return fallback;
+}
+
 export interface DbProductRow {
   id: string;
   title: string;
@@ -46,8 +61,10 @@ export function rowToProduct(row: DbProductRow): Product {
     leadTime: row.lead_time,
     note: row.note || undefined,
     desc: row.description,
-    image: row.image,
-    gallery: row.gallery || [row.image],
+    image: sanitizeImageUrl(row.image),
+    gallery: (row.gallery && row.gallery.length ? row.gallery : [row.image]).map((g) =>
+      sanitizeImageUrl(g)
+    ),
     alt: row.alt,
     sizes: row.sizes || [],
     addons: Array.isArray(row.addons) ? row.addons : [],
