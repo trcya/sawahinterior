@@ -220,7 +220,15 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
   const delivery = showDelivery ? Math.max(0, Number(deliveryFee) || 0) : 0;
   const grandTotal = subtotal + delivery;
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => {
+    const prevTitle = document.title;
+    const safeNo = (invoiceNo || "Sawah-Interior").replace(/[^a-zA-Z0-9_-]+/g, "-");
+    document.title = `Invoice-${safeNo}`;
+    window.print();
+    window.setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
+  };
 
   const handleSendWhatsApp = () => {
     const cleanPhone = billPhone.replace(/[^0-9]/g, "");
@@ -282,7 +290,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
                 className="btn btn-primary"
                 onClick={handlePrint}
               >
-                {isEn ? "Print / Save PDF" : "Cetak / Simpan PDF"}
+                {isEn ? "Download PDF" : "Download PDF"}
               </button>
             </div>
           </div>

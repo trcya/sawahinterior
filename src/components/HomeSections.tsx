@@ -123,10 +123,16 @@ const COPY = {
   },
 };
 
-export function HomeSections() {
+interface HomeSectionsProps {
+  initialProjects?: ProjectItem[];
+}
+
+export function HomeSections({ initialProjects }: HomeSectionsProps) {
   const { lang } = useLang();
   const t = COPY[lang];
-  const [projects, setProjects] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
+  const [projects, setProjects] = useState<ProjectItem[]>(
+    initialProjects && initialProjects.length > 0 ? initialProjects : DEFAULT_PROJECTS
+  );
 
   useEffect(() => {
     let active = true;
@@ -142,6 +148,7 @@ export function HomeSections() {
           return;
         }
       }
+      if (initialProjects && initialProjects.length > 0) return;
       try {
         const saved = localStorage.getItem(STORAGE_KEY_PROJECTS);
         if (saved && active) {
@@ -158,7 +165,7 @@ export function HomeSections() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialProjects]);
 
   return (
     <>

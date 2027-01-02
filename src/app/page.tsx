@@ -3,6 +3,8 @@ import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { HomeSections } from "@/components/HomeSections";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import type { CollectionTile } from "@/data/products";
+import type { ProjectItem } from "@/data/projects";
 import {
   normalizeHeroBg,
   type HeroBackgroundSettings,
@@ -13,17 +15,38 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   let initialHeroBg: HeroBackgroundSettings | undefined;
+  let initialTiles: CollectionTile[] | undefined;
+  let initialProjects: ProjectItem[] | undefined;
+
   if (supabase) {
     try {
-      const { data } = await supabase
-        .from("site_settings")
-        .select("value")
-        .eq("key", "hero_bg")
-        .maybeSingle();
-      if (data?.value) {
+      const [heroRes, tilesRes, projRes] = await Promise.all([
+        supabase
+          .from("site_settings")
+          .select("value")
+          .eq("key", "hero_bg")
+          .maybeSingle(),
+        supabase
+          .from("site_settings")
+          .select("value")
+          .eq("key", "collection_tiles")
+          .maybeSingle(),
+        supabase
+          .from("projects")
+          .select("*")
+          .order("created_at", { ascending: true }),
+      ]);
+
+      if (heroRes.data?.value) {
         initialHeroBg = normalizeHeroBg(
-          data.value as Partial<HeroBackgroundSettings>
+          heroRes.data.value as Partial<HeroBackgroundSettings>
         );
+      }
+      if (Array.isArray(tilesRes.data?.value) && tilesRes.data.value.length > 0) {
+        initialTiles = tilesRes.data.value as CollectionTile[];
+      }
+      if (!projRes.error && projRes.data && projRes.data.length > 0) {
+        initialProjects = projRes.data as ProjectItem[];
       }
     } catch {
       // Fallback to default on client
@@ -60,10 +83,10 @@ export default async function HomePage() {
         </section>
 
         {/* Scroll down -> Lighting & Object Collection */}
-        <CatalogSection />
+        <CatalogSection initialTiles={initialTiles} />
 
         {/* Collaboration + More Custom + Our Project (EN default / ID / RU) */}
-        <HomeSections />
+        <HomeSections initialProjects={initialProjects} />
       </main>
 
       <SiteFooter />

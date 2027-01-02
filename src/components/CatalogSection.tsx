@@ -25,12 +25,20 @@ function mergeDefaultTileHrefs(parsed: CollectionTile[]): CollectionTile[] {
   });
 }
 
-export function CatalogSection() {
+interface CatalogSectionProps {
+  initialTiles?: CollectionTile[];
+}
+
+export function CatalogSection({ initialTiles }: CatalogSectionProps) {
   const { lang } = useLang();
   const isRu = lang === "ru";
   const isId = lang === "id";
 
-  const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
+  const [tiles, setTiles] = useState<CollectionTile[]>(
+    initialTiles && initialTiles.length > 0
+      ? mergeDefaultTileHrefs(initialTiles)
+      : DEFAULT_COLLECTION_TILES
+  );
 
   useEffect(() => {
     let active = true;
@@ -50,6 +58,8 @@ export function CatalogSection() {
         }
       }
 
+      if (initialTiles && initialTiles.length > 0) return;
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY_TILES);
         if (saved && active) {
@@ -67,7 +77,7 @@ export function CatalogSection() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialTiles]);
 
   const lightingTiles = tiles.filter((t) => t.group === "lighting");
   const objectTiles = tiles.filter((t) => t.group === "object");

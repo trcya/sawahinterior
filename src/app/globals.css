@@ -5236,28 +5236,96 @@ p {
   .admin-sidebar {
     position: static;
     height: auto;
+    padding: 1rem;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
 
+  .admin-main {
+    padding: 1rem;
+    min-width: 0;
+  }
+
+  .admin-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .admin-topbar .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
   .admin-nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
   }
 
   .admin-sidebar-foot {
-    margin-top: 1rem;
+    margin-top: 0.85rem;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .admin-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
   }
 
   .admin-stats-grid,
   .admin-overview-grid,
   .admin-cat-grid,
-  .admin-form-grid {
+  .admin-form-grid,
+  .inv-builder {
     grid-template-columns: 1fr;
+  }
+
+  .admin-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .inv-sheet {
+    padding: 1.15rem;
+    overflow-x: auto;
   }
 }
 
 @media (max-width: 600px) {
   .admin-nav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-nav-btn {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  .admin-panel {
+    padding: 0.9rem;
+  }
+
+  .admin-panel-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  .inv-action-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .admin-dialog,
+  .admin-product-dialog {
+    width: 96vw;
+    max-width: 96vw;
+    padding: 1rem;
   }
 }

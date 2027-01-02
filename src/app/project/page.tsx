@@ -3,6 +3,10 @@ import Link from "next/link";
 import { ProjectShowcase } from "@/components/ProjectShowcase";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import type { ProjectItem } from "@/data/projects";
+import { supabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Our Project — Sawah Interior | Bali",
@@ -10,7 +14,22 @@ export const metadata: Metadata = {
     "Portfolio proyek custom furniture, aksesoris interior, dan lampu hias Sawah Interior untuk villa, kafe, hotel, dan hunian pribadi di Bali.",
 };
 
-export default function ProjectPage() {
+export default async function ProjectPage() {
+  let initialProjects: ProjectItem[] | undefined;
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("projects")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (!error && data && data.length > 0) {
+        initialProjects = data as ProjectItem[];
+      }
+    } catch {
+      // Fallback on client
+    }
+  }
+
   return (
     <>
       <div className="film-grain" aria-hidden="true" />
@@ -37,7 +56,7 @@ export default function ProjectPage() {
 
         <section className="section">
           <div className="container">
-            <ProjectShowcase />
+            <ProjectShowcase initialProjects={initialProjects} />
           </div>
         </section>
       </main>

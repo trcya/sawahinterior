@@ -342,6 +342,8 @@ export function AdminDashboard() {
   const [projectsList, setProjectsList] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
   const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
   const [editingTile, setEditingTile] = useState<CollectionTile | null>(null);
+  const [editingTileCatKey, setEditingTileCatKey] = useState<CategorySlug>("lampu");
+  const [editingTileSubText, setEditingTileSubText] = useState("");
   const tileDialogRef = useRef<HTMLDialogElement>(null);
   const [inquiries, setInquiries] = useState<Inquiry[]>(INITIAL_INQUIRIES);
   const [dbMode, setDbMode] = useState<"loading" | "supabase" | "local">("loading");
@@ -402,8 +404,28 @@ export function AdminDashboard() {
     setCropState({ open: true, src, target });
   };
 
+  const getCategoryKeyFromTile = (tile: CollectionTile): CategorySlug => {
+    const match = tile.href.match(/\/kategori\/([a-z0-9-]+)/i);
+    if (match && match[1]) return match[1] as CategorySlug;
+    return tile.group === "lighting" ? "lampu" : "meja";
+  };
+
   const openTileEditor = (tile: CollectionTile) => {
+    const catKey = getCategoryKeyFromTile(tile);
+    const catObj =
+      categories.find((c) => c.key === catKey) ||
+      CATEGORY_CARDS.find((c) => c.key === catKey) ||
+      categories[0];
     setEditingTile({ ...tile });
+    setEditingTileCatKey(catKey);
+    setEditingTileSubText(
+      catObj
+        ? catObj.subcategories
+            .filter((s) => s.key !== "semua")
+            .map((s) => s.label)
+            .join(", ")
+        : ""
+    );
     tileDialogRef.current?.showModal();
   };
 
@@ -430,12 +452,62 @@ export function AdminDashboard() {
     }
   };
 
-  const handleSaveTile = (e: FormEvent<HTMLFormElement>) => {
+  const handleSaveTile = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingTile) return;
-    saveTiles(tiles.map((t) => (t.id === editingTile.id ? editingTile : t)));
+    await saveTiles(tiles.map((t) => (t.id === editingTile.id ? editingTile : t)));
+
+    // Sync sub-categories edited inside the Landing Page Card to the matching category
+    const targetKey = getCategoryKeyFromTile(editingTile) || editingTileCatKey;
+    const catObj =
+      categories.find((c) => c.key === targetKey) ||
+      CATEGORY_CARDS.find((c) => c.key === targetKey);
+    if (catObj) {
+      const customSubs = editingTileSubText
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((lbl) => ({
+          key: lbl
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, ""),
+          label: lbl,
+        }));
+      const updatedCat: CategoryInfo = {
+        ...catObj,
+        subcategories: [
+          { key: "semua", label: `Semua ${catObj.label}` },
+          ...customSubs,
+        ],
+      };
+      const nextCats = categories.some((c) => c.key === updatedCat.key)
+        ? categories.map((c) => (c.key === updatedCat.key ? updatedCat : c))
+        : [...categories, updatedCat];
+      setCategories(nextCats);
+
+      if (dbMode === "supabase" && supabase) {
+        await supabase.from("categories").upsert({
+          key: updatedCat.key,
+          roman: updatedCat.roman,
+          label: updatedCat.label,
+          subtitle: updatedCat.subtitle,
+          description: updatedCat.description,
+          image: updatedCat.image,
+          image_position: updatedCat.imagePosition || "50% 50%",
+          alt: updatedCat.alt,
+          subcategories: updatedCat.subcategories,
+        });
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(nextCats));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     tileDialogRef.current?.close();
-    showToast(isEn ? "Collection card updated" : "Kartu koleksi diperbarui");
+    showToast(isEn ? "Collection card & sub-categories updated" : "Kartu koleksi & sub-kategori diperbarui");
   };
 
   const handleTileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2458,106 +2530,49 @@ export function AdminDashboard() {
               </div>
 
               <div className="admin-tile-grid">
-                {tiles.map((tile) => (
-                  <div key={tile.id} className="admin-tile-card">
-                    <div className="admin-tile-media">
-                      <img
-                        src={tile.image}
-                        alt={tile.title}
-                        style={{ objectPosition: tile.imagePosition || "50% 50%" }}
-                      />
-                    </div>
-                    <div className="admin-tile-body">
-                      <span className="eyebrow" style={{ marginBottom: "0.2rem" }}>
-                        {tile.group}
-                      </span>
-                      <strong>{tile.title}</strong>
-                      <button
-                        type="button"
-                        className="link-btn"
-                        style={{ justifySelf: "start", marginTop: "0.4rem" }}
-                        onClick={() => openTileEditor(tile)}
-                      >
-                        {isEn ? "Edit Photo / Title" : "Ubah Foto / Judul"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="admin-toolbar">
-              <p className="admin-demo-note" style={{ margin: 0 }}>
-                {isEn
-                  ? "Add, edit, or customize the cover photo for each category."
-                  : "Tambah, ubah, atau sesuaikan foto sampul untuk setiap kategori."}
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={openNewCategory}
-              >
-                + {isEn ? "Add Category" : "Tambah Kategori"}
-              </button>
-            </div>
-
-            <div className="admin-cat-grid">
-              {categories.map((cat) => {
-                const count = products.filter((p) => p.category === cat.key).length;
-                return (
-                  <article key={cat.key} className="admin-panel admin-cat-card">
-                    <div className="admin-cat-banner">
-                      <img
-                        src={cat.image}
-                        alt={cat.alt}
-                        style={{ objectPosition: cat.imagePosition || "50% 50%" }}
-                      />
-                    </div>
-                    <div className="admin-panel-head">
-                      <div>
-                        <span className="eyebrow">No. {cat.roman}</span>
-                        <h2>{cat.label}</h2>
+                {tiles.map((tile) => {
+                  const tileCatKey = getCategoryKeyFromTile(tile);
+                  const tileCat = categories.find((c) => c.key === tileCatKey);
+                  return (
+                    <div key={tile.id} className="admin-tile-card">
+                      <div className="admin-tile-media">
+                        <img
+                          src={tile.image}
+                          alt={tile.title}
+                          style={{ objectPosition: tile.imagePosition || "50% 50%" }}
+                        />
                       </div>
-                      <span className="admin-count-pill">
-                        {count} {isEn ? "items" : "produk"}
-                      </span>
+                      <div className="admin-tile-body">
+                        <span className="eyebrow" style={{ marginBottom: "0.2rem" }}>
+                          {tile.group}
+                        </span>
+                        <strong>{tile.title}</strong>
+                        {tileCat && (
+                          <div className="admin-tag-row" style={{ marginTop: "0.35rem" }}>
+                            {tileCat.subcategories
+                              .filter((s) => s.key !== "semua")
+                              .map((sub) => (
+                                <span key={sub.key} className="admin-tag">
+                                  {sub.label}
+                                </span>
+                              ))}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          style={{ justifySelf: "start", marginTop: "0.45rem" }}
+                          onClick={() => openTileEditor(tile)}
+                        >
+                          {isEn
+                            ? "Edit Photo / Title / Sub-Category"
+                            : "Ubah Foto / Judul / Sub-Kategori"}
+                        </button>
+                      </div>
                     </div>
-                    <p>{cat.description}</p>
-                    <div className="admin-tag-row">
-                      {cat.subcategories
-                        .filter((s) => s.key !== "semua")
-                        .map((sub) => (
-                          <span key={sub.key} className="admin-tag">
-                            {sub.label}
-                          </span>
-                        ))}
-                    </div>
-                    <div className="admin-cat-foot admin-row-actions">
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => openEditCategory(cat)}
-                      >
-                        {isEn ? "Edit" : "Ubah"}
-                      </button>
-                      <button
-                        type="button"
-                        className="link-btn admin-delete-btn"
-                        onClick={() => handleDeleteCategory(cat.key, cat.label)}
-                      >
-                        {isEn ? "Delete" : "Hapus"}
-                      </button>
-                      <Link
-                        href={`/kategori/${cat.key}`}
-                        className="link-btn"
-                        style={{ marginLeft: "auto" }}
-                      >
-                        {isEn ? "Open →" : "Buka →"}
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
@@ -3851,6 +3866,19 @@ export function AdminDashboard() {
                 />
               </label>
             </div>
+
+            <label className="field">
+              <span>
+                {isEn
+                  ? `Sub-Categories for "${editingTileCatKey}" (comma separated)`
+                  : `Sub-Kategori untuk "${editingTileCatKey}" (pisahkan dengan koma)`}
+              </span>
+              <input
+                value={editingTileSubText}
+                onChange={(e) => setEditingTileSubText(e.target.value)}
+                placeholder="Lampu Lantai, Lampu Meja, Lampu Gantung, Lampu Dinding"
+              />
+            </label>
 
             <div className="field">
               <span>

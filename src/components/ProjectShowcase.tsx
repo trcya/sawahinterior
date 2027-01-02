@@ -9,8 +9,14 @@ import {
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 
-export function ProjectShowcase() {
-  const [projects, setProjects] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
+interface ProjectShowcaseProps {
+  initialProjects?: ProjectItem[];
+}
+
+export function ProjectShowcase({ initialProjects }: ProjectShowcaseProps) {
+  const [projects, setProjects] = useState<ProjectItem[]>(
+    initialProjects && initialProjects.length > 0 ? initialProjects : DEFAULT_PROJECTS
+  );
 
   useEffect(() => {
     let active = true;
@@ -29,6 +35,8 @@ export function ProjectShowcase() {
         }
       }
 
+      if (initialProjects && initialProjects.length > 0) return;
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY_PROJECTS);
         if (saved && active) {
@@ -46,7 +54,7 @@ export function ProjectShowcase() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialProjects]);
 
   return (
     <>
