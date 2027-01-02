@@ -224,6 +224,7 @@ function productToRow(p: Product): DbProductRow {
 
 interface ProductFormState {
   id: string;
+  selectedTileId?: string;
   title: string;
   category: CategorySlug;
   subcategory: string;
@@ -251,6 +252,7 @@ interface ProductFormState {
 
 const EMPTY_FORM: ProductFormState = {
   id: "",
+  selectedTileId: "pendant-lamp",
   title: "",
   category: "lampu",
   subcategory: "lampu-gantung",
@@ -1182,6 +1184,14 @@ export function AdminDashboard() {
     }
     setForm(restoredEdit || {
       id: p.id,
+      selectedTileId:
+        tiles.find(
+          (t) =>
+            getCategoryKeyFromTile(t) === p.category &&
+            getTileSubcategories(t).some((s) => s.key === p.subcategory)
+        )?.id ||
+        tiles.find((t) => getCategoryKeyFromTile(t) === p.category)?.id ||
+        tiles[0]?.id,
       title: p.title,
       category: p.category,
       subcategory: p.subcategory,
@@ -1444,8 +1454,12 @@ export function AdminDashboard() {
     e.preventDefault();
     const catInfo =
       categories.find((c) => c.key === form.category) || categories[0] || CATEGORY_CARDS[0];
+    const selectedTile = tiles.find((t) => t.id === form.selectedTileId);
+    const tileSubs = selectedTile ? getTileSubcategories(selectedTile) : [];
     const subInfo =
+      tileSubs.find((s) => s.key === form.subcategory) ||
       catInfo.subcategories.find((s) => s.key === form.subcategory) ||
+      tileSubs[0] ||
       catInfo.subcategories[1] ||
       catInfo.subcategories[0];
 
@@ -2936,23 +2950,40 @@ export function AdminDashboard() {
                 <label className="field">
                   <span>{isEn ? "Category" : "Kategori"}</span>
                   <select
-                    value={form.category}
+                    value={
+                      form.selectedTileId ||
+                      tiles.find(
+                        (t) =>
+                          getCategoryKeyFromTile(t) === form.category &&
+                          getTileSubcategories(t).some((s) => s.key === form.subcategory)
+                      )?.id ||
+                      tiles.find((t) => getCategoryKeyFromTile(t) === form.category)?.id ||
+                      tiles[0]?.id ||
+                      ""
+                    }
                     onChange={(e) => {
-                      const nextCat = e.target.value as CategorySlug;
-                      const list = categories.length ? categories : CATEGORY_CARDS;
-                      const info =
-                        list.find((c) => c.key === nextCat) || list[0];
+                      const chosen = tiles.find((t) => t.id === e.target.value);
+                      if (!chosen) return;
+                      const nextCat = getCategoryKeyFromTile(chosen);
+                      const tileSubs = getTileSubcategories(chosen);
+                      const catInfo =
+                        categories.find((c) => c.key === nextCat) ||
+                        CATEGORY_CARDS.find((c) => c.key === nextCat);
+                      const nextSub =
+                        tileSubs[0]?.key ||
+                        catInfo?.subcategories.find((s) => s.key !== "semua")?.key ||
+                        "semua";
                       setForm({
                         ...form,
+                        selectedTileId: chosen.id,
                         category: nextCat,
-                        subcategory:
-                          info.subcategories[1]?.key || info.subcategories[0]?.key || "semua",
+                        subcategory: nextSub,
                       });
                     }}
                   >
-                    {(categories.length ? categories : CATEGORY_CARDS).map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
+                    {tiles.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
                       </option>
                     ))}
                   </select>
@@ -2966,13 +2997,21 @@ export function AdminDashboard() {
                       setForm({ ...form, subcategory: e.target.value })
                     }
                   >
-                    {activeCategoryObj.subcategories
-                      .filter((s) => s.key !== "semua")
-                      .map((s) => (
+                    {(() => {
+                      const chosenTile =
+                        tiles.find((t) => t.id === form.selectedTileId) ||
+                        tiles.find((t) => getCategoryKeyFromTile(t) === form.category);
+                      const tileSubs = chosenTile ? getTileSubcategories(chosenTile) : [];
+                      const list =
+                        tileSubs.length > 0
+                          ? tileSubs
+                          : activeCategoryObj.subcategories.filter((s) => s.key !== "semua");
+                      return list.map((s) => (
                         <option key={s.key} value={s.key}>
                           {s.label}
                         </option>
-                      ))}
+                      ));
+                    })()}
                   </select>
                 </label>
 
