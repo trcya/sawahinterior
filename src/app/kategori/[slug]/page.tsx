@@ -37,7 +37,6 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   const categoryProducts = PRODUCTS.filter((p) => p.category === category.key);
-  const otherCategories = CATEGORY_CARDS.filter((c) => c.key !== category.key);
   const year = new Date().getFullYear();
 
   return (
@@ -59,40 +58,6 @@ export default async function CategoryPage({
             </nav>
 
             <CategoryView category={category} products={categoryProducts} />
-          </div>
-        </section>
-
-        {/* Quick browse other categories */}
-        <section className="section section-tinted section-archival">
-          <div className="container">
-            <div className="archival-head">
-              <p className="eyebrow">Arsip Lainnya</p>
-              <h2>Kategori Lain</h2>
-            </div>
-            <div className="category-grid category-grid-three">
-              {otherCategories.map((cat) => (
-                <Link
-                  key={cat.key}
-                  href={`/kategori/${cat.key}`}
-                  className="category-card"
-                >
-                  <div className="category-media">
-                    <img
-                      src={cat.image}
-                      alt={cat.alt}
-                      width={480}
-                      height={600}
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="category-meta">
-                    <span className="category-roman">No. {cat.roman}</span>
-                    <h3>{cat.label}</h3>
-                    <p>{cat.subtitle}</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
           </div>
         </section>
       </main>

@@ -1,58 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  DEFAULT_COLLECTION_TILES,
+  type CollectionTile,
+} from "@/data/products";
 import { useLang } from "./LanguageProvider";
 
-const LIGHTING_COLLECTION = [
-  {
-    title: "PENDANT LAMP",
-    href: "/kategori/lampu",
-    image: "/images/lamp-pendant.jpg",
-  },
-  {
-    title: "TABLE LAMP",
-    href: "/kategori/lampu",
-    image: "/images/decor.jpg",
-  },
-  {
-    title: "STANDING LAMP",
-    href: "/kategori/lampu",
-    image: "/images/decor.jpg",
-  },
-  {
-    title: "WALL LAMP",
-    href: "/kategori/lampu",
-    image: "/images/decor.jpg",
-  },
-];
-
-const OBJECT_COLLECTION = [
-  {
-    title: "TABLE",
-    href: "/kategori/meja",
-    image: "/images/table.jpg",
-  },
-  {
-    title: "CHAIR",
-    href: "/kategori/kursi",
-    image: "/images/chair.jpg",
-  },
-  {
-    title: "MIRROR",
-    href: "/custom",
-    image: "/images/cabinet.jpg",
-  },
-  {
-    title: "WALL DECOR",
-    href: "/custom",
-    image: "/images/hero.jpg",
-  },
-];
+const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
 
 export function CatalogSection() {
   const { lang } = useLang();
   const isRu = lang === "ru";
   const isId = lang === "id";
+
+  const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_TILES);
+      if (saved) {
+        const parsed = JSON.parse(saved) as CollectionTile[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Ensure default ?sub= links are preserved if stored tiles still point to bare /kategori/lampu
+          const merged = parsed.map((tile) => {
+            const def = DEFAULT_COLLECTION_TILES.find((d) => d.id === tile.id);
+            if (
+              def &&
+              (tile.href === "/kategori/lampu" || tile.href === "/custom") &&
+              def.href !== tile.href
+            ) {
+              return { ...tile, href: def.href };
+            }
+            return tile;
+          });
+          setTiles(merged);
+        }
+      }
+    } catch {
+      // Ignore corrupt storage
+    }
+  }, []);
+
+  const lightingTiles = tiles.filter((t) => t.group === "lighting");
+  const objectTiles = tiles.filter((t) => t.group === "object");
 
   const viewAllLabel = isRu ? "СМОТРЕТЬ ВСЕ" : isId ? "LIHAT SEMUA" : "VIEW ALL";
   const viewProductLabel = isRu
@@ -74,14 +66,15 @@ export function CatalogSection() {
           </div>
 
           <div className="collection-grid">
-            {LIGHTING_COLLECTION.map((item) => (
-              <Link key={item.title} href={item.href} className="collection-tile">
+            {lightingTiles.map((item) => (
+              <Link key={item.id} href={item.href} className="collection-tile">
                 <img
                   src={item.image}
                   alt={item.title}
                   width={480}
                   height={600}
                   loading="lazy"
+                  style={{ objectPosition: item.imagePosition || "50% 50%" }}
                 />
                 <div className="collection-tile-veil" aria-hidden="true" />
                 <div className="collection-tile-label">
@@ -97,20 +90,21 @@ export function CatalogSection() {
         <div className="collection-row">
           <div className="collection-head">
             <h2>{isRu ? "КОЛЛЕКЦИЯ ОБЪЕКТОВ" : "OBJECT COLLECTION"}</h2>
-            <Link href="/kategori/meja" className="collection-view-all">
+            <Link href="/object" className="collection-view-all">
               {viewAllLabel}
             </Link>
           </div>
 
           <div className="collection-grid">
-            {OBJECT_COLLECTION.map((item) => (
-              <Link key={item.title} href={item.href} className="collection-tile">
+            {objectTiles.map((item) => (
+              <Link key={item.id} href={item.href} className="collection-tile">
                 <img
                   src={item.image}
                   alt={item.title}
                   width={480}
                   height={600}
                   loading="lazy"
+                  style={{ objectPosition: item.imagePosition || "50% 50%" }}
                 />
                 <div className="collection-tile-veil" aria-hidden="true" />
                 <div className="collection-tile-label">

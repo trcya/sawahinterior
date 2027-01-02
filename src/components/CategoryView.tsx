@@ -19,6 +19,16 @@ export function CategoryView({ category, products }: CategoryViewProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
+  // Sync sub-category filter when navigated via ?sub=... (e.g. ?sub=lampu-gantung)
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("sub");
+    if (param && category.subcategories.some((s) => s.key === param)) {
+      setActiveSub(param);
+    } else {
+      setActiveSub("semua");
+    }
+  }, [category]);
+
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {

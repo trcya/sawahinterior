@@ -3590,6 +3590,184 @@ p {
   }
 }
 
+/* Calm gentle blink / fade transition between pages (src/app/template.tsx) */
+.page-transition {
+  animation: pageEnter 0.28s ease-out;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--accent);
+  z-index: 90;
+  transform-origin: left;
+  animation: routeSlide 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes routeSlide {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  80% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* Skeleton shimmer for unloaded images & route loading.tsx */
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.card-media,
+.category-media,
+.collection-tile,
+.pdp-main-media,
+.project-media,
+.home-project-tile,
+.skeleton-box {
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    color-mix(in srgb, var(--surface) 75%, var(--surface-alt)) 50%,
+    var(--surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
+.skeleton-page {
+  padding: clamp(5rem, 8vw, 7rem) 0;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.35rem;
+  margin-top: 1rem;
+}
+
+.skeleton-card {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.skeleton-media {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+
+.skeleton-line {
+  height: 14px;
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+}
+
+.skeleton-xs {
+  width: 45%;
+  height: 11px;
+}
+
+.skeleton-sm {
+  width: 180px;
+}
+
+.skeleton-md {
+  width: 75%;
+}
+
+.skeleton-lg {
+  width: 320px;
+  height: 28px;
+}
+
+@media (max-width: 960px) {
+  .skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .skeleton-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition,
+  .card-media,
+  .category-media,
+  .collection-tile,
+  .pdp-main-media,
+  .project-media,
+  .home-project-tile,
+  .skeleton-box {
+    animation: none;
+  }
+}
+
+/* Admin 8-card landing collection editor */
+.admin-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.admin-tile-card {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: grid;
+}
+
+.admin-tile-media {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.admin-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
+}
+
+.admin-tile-body {
+  padding: 0.75rem;
+  display: grid;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 960px) {
+  .admin-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ==========================================================================
    Discord-style Square Image Crop Modal (ImageCropModal.tsx)
    ========================================================================== */

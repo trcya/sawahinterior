@@ -7,17 +7,17 @@ import { useLang } from "./LanguageProvider";
 import { LangToggle } from "./LangToggle";
 
 const LIGHTING_ITEMS = [
-  { label: "Pendant Lamp", href: "/kategori/lampu" },
-  { label: "Table Lamp", href: "/kategori/lampu" },
-  { label: "Floor Lamp", href: "/kategori/lampu" },
-  { label: "Wall Lamp", href: "/kategori/lampu" },
+  { label: "Pendant Lamp", href: "/kategori/lampu?sub=lampu-gantung" },
+  { label: "Table Lamp", href: "/kategori/lampu?sub=lampu-meja" },
+  { label: "Floor Lamp", href: "/kategori/lampu?sub=lampu-lantai" },
+  { label: "Wall Lamp", href: "/kategori/lampu?sub=lampu-dinding" },
 ];
 
 const OBJECT_ITEMS = [
   { label: "Table", href: "/kategori/meja" },
   { label: "Chair", href: "/kategori/kursi" },
-  { label: "Mirror", href: "/#kategori" },
-  { label: "Wall Decor", href: "/#kategori" },
+  { label: "Mirror", href: "/kategori/mirror" },
+  { label: "Wall Decor", href: "/kategori/wall-decor" },
 ];
 
 const NAV_COPY = {
@@ -105,7 +105,7 @@ export function SiteHeader() {
 
           {/* OBJECT dropdown */}
           <div className="nav-dropdown">
-            <Link href="/#kategori" className="nav-dropdown-trigger">
+            <Link href="/object" className="nav-dropdown-trigger">
               {t.object}
               <span className="nav-caret" aria-hidden="true">
                 ▾

@@ -1,4 +1,11 @@
-export type Category = "semua" | "kursi" | "meja" | "lemari" | "lampu";
+export type Category =
+  | "semua"
+  | "kursi"
+  | "meja"
+  | "lemari"
+  | "lampu"
+  | "mirror"
+  | "wall-decor";
 export type CategorySlug = Exclude<Category, "semua">;
 
 export interface SubcategoryOption {
@@ -45,6 +52,82 @@ export interface CategoryInfo {
   alt: string;
   subcategories: SubcategoryOption[];
 }
+
+export interface CollectionTile {
+  id: string;
+  group: "lighting" | "object";
+  title: string;
+  href: string;
+  image: string;
+  imagePosition?: string;
+}
+
+export const DEFAULT_COLLECTION_TILES: CollectionTile[] = [
+  {
+    id: "pendant-lamp",
+    group: "lighting",
+    title: "PENDANT LAMP",
+    href: "/kategori/lampu?sub=lampu-gantung",
+    image: "/images/lamp-pendant.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "table-lamp",
+    group: "lighting",
+    title: "TABLE LAMP",
+    href: "/kategori/lampu?sub=lampu-meja",
+    image: "/images/decor.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "standing-lamp",
+    group: "lighting",
+    title: "STANDING LAMP",
+    href: "/kategori/lampu?sub=lampu-lantai",
+    image: "/images/decor.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "wall-lamp",
+    group: "lighting",
+    title: "WALL LAMP",
+    href: "/kategori/lampu?sub=lampu-dinding",
+    image: "/images/decor.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "object-table",
+    group: "object",
+    title: "TABLE",
+    href: "/kategori/meja",
+    image: "/images/table.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "object-chair",
+    group: "object",
+    title: "CHAIR",
+    href: "/kategori/kursi",
+    image: "/images/chair.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "object-mirror",
+    group: "object",
+    title: "MIRROR",
+    href: "/kategori/mirror",
+    image: "/images/cabinet.jpg",
+    imagePosition: "50% 50%",
+  },
+  {
+    id: "object-wall-decor",
+    group: "object",
+    title: "WALL DECOR",
+    href: "/kategori/wall-decor",
+    image: "/images/hero.jpg",
+    imagePosition: "50% 50%",
+  },
+];
 
 export function formatRupiah(amount: number): string {
   return "Rp" + amount.toLocaleString("id-ID");
@@ -118,6 +201,36 @@ export const CATEGORY_CARDS: CategoryInfo[] = [
       { key: "lampu-meja", label: "Lampu Meja" },
       { key: "lampu-gantung", label: "Lampu Gantung" },
       { key: "lampu-dinding", label: "Lampu Dinding" },
+    ],
+  },
+  {
+    key: "mirror",
+    roman: "V",
+    label: "Mirror",
+    subtitle: "Cermin bingkai kayu & rotan custom",
+    description:
+      "Cermin dengan bingkai kayu jati dan anyaman rotan yang dapat disesuaikan ukuran dan bentuknya.",
+    image: "/images/cabinet.jpg",
+    alt: "Kategori Mirror cermin kayu jati dan rotan",
+    subcategories: [
+      { key: "semua", label: "Semua Mirror" },
+      { key: "cermin-dinding", label: "Cermin Dinding" },
+      { key: "cermin-berdiri", label: "Cermin Berdiri" },
+    ],
+  },
+  {
+    key: "wall-decor",
+    roman: "VI",
+    label: "Wall Decor",
+    subtitle: "Dekorasi dinding anyaman & kayu",
+    description:
+      "Aksesoris dinding berbahan rotan, benang, dan kayu pilihan untuk memberi tekstur hangat pada ruangan.",
+    image: "/images/hero.jpg",
+    alt: "Kategori Wall Decor anyaman rotan dan kayu",
+    subcategories: [
+      { key: "semua", label: "Semua Wall Decor" },
+      { key: "anyaman-dinding", label: "Anyaman Dinding" },
+      { key: "panel-kayu", label: "Panel Kayu" },
     ],
   },
 ];
@@ -337,6 +450,54 @@ export const PRODUCTS: Product[] = [
       { key: "small", label: "Small", priceValue: 650000, dimensi: "W: 15 cm | D: 18 cm | H: 24 cm" },
       { key: "medium", label: "Medium", priceValue: 780000, dimensi: "W: 18 cm | D: 22 cm | H: 28 cm" },
       { key: "large", label: "Large", priceValue: 960000, dimensi: "W: 22 cm | D: 26 cm | H: 34 cm" },
+    ],
+  },
+  {
+    id: "cermin-lengkung-jati",
+    title: "Cermin Lengkung Jati",
+    category: "mirror",
+    subcategory: "cermin-dinding",
+    subcategoryLabel: "Cermin Dinding",
+    categoryLabel: "Mirror",
+    shortMaterial: "Kayu Jati & Kaca",
+    material: "Bingkai kayu jati solid finishing natural matte, kaca cermin bevel",
+    materials: ["Kayu Jati Solid", "Kaca Cermin 5mm"],
+    price: "Rp 1.450.000",
+    dimensi: "70 × 100 cm",
+    leadTime: "Pre-Order: 2–3 Minggu",
+    note: "*Tersedia ukuran custom sesuai dinding",
+    desc: "Cermin dinding berbingkai kayu jati dengan lekukan lembut yang menghadirkan kesan luas dan hangat di ruang tamu atau kamar mandi.",
+    image: "/images/cabinet.jpg",
+    gallery: ["/images/cabinet.jpg", "/images/hero.jpg"],
+    alt: "Cermin Lengkung Jati berbingkai kayu solid",
+    sizes: [
+      { key: "small", label: "Small", priceValue: 1150000, dimensi: "W: 55 cm | H: 80 cm" },
+      { key: "medium", label: "Medium", priceValue: 1450000, dimensi: "W: 70 cm | H: 100 cm" },
+      { key: "large", label: "Large", priceValue: 1950000, dimensi: "W: 90 cm | H: 160 cm" },
+    ],
+  },
+  {
+    id: "dekor-anyam-lingkar",
+    title: "Hiasan Dinding Lingkar Sawah",
+    category: "wall-decor",
+    subcategory: "anyaman-dinding",
+    subcategoryLabel: "Anyaman Dinding",
+    categoryLabel: "Wall Decor",
+    shortMaterial: "Rotan & Benang",
+    material: "Anyaman rotan alami kombinasi serat benang kapas",
+    materials: ["Rotan Alami", "Benang Kapas", "Pengait Kuningan"],
+    price: "Rp 680.000",
+    dimensi: "Set 3 pcs (Ø 30 / 45 / 60 cm)",
+    leadTime: "Pre-Order: 1–2 Minggu",
+    note: "*Dapat dipesan satuan atau set",
+    desc: "Set dekorasi dinding anyaman tangan yang memberi tekstur alami dan kehangatan pada dinding putih ruang keluarga maupun kamar tidur.",
+    image: "/images/hero.jpg",
+    gallery: ["/images/hero.jpg", "/images/decor.jpg"],
+    alt: "Hiasan Dinding Lingkar Sawah berbahan rotan dan benang",
+    sizes: [
+      { key: "small", label: "Small", priceValue: 480000, dimensi: "Diameter: 40 cm" },
+      { key: "medium", label: "Medium", priceValue: 680000, dimensi: "Set 3 pcs (30 / 45 / 60 cm)" },
+      { key: "large", label: "Large", priceValue: 950000, dimensi: "Set 5 pcs (Custom)" },
     ],
   },
 ];

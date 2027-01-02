@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CATEGORY_CARDS,
+  DEFAULT_COLLECTION_TILES,
   PRODUCTS,
   formatRupiah,
   matchesProductQuery,
   type CategoryInfo,
   type CategorySlug,
+  type CollectionTile,
   type Product,
 } from "@/data/products";
 import { supabase } from "@/lib/supabase";
@@ -36,6 +38,7 @@ interface Inquiry {
 const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
 const STORAGE_KEY_INQUIRIES = "sawah-admin-inquiries";
 const STORAGE_KEY_CATEGORIES = "sawah-admin-categories";
+const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
 
 interface CategoryFormState {
   key: string;
@@ -258,6 +261,9 @@ export function AdminDashboard() {
   const [tab, setTab] = useState<Tab>("overview");
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [categories, setCategories] = useState<CategoryInfo[]>(CATEGORY_CARDS);
+  const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
+  const [editingTile, setEditingTile] = useState<CollectionTile | null>(null);
+  const tileDialogRef = useRef<HTMLDialogElement>(null);
   const [inquiries, setInquiries] = useState<Inquiry[]>(INITIAL_INQUIRIES);
   const [dbMode, setDbMode] = useState<"loading" | "supabase" | "local">("loading");
   const [search, setSearch] = useState("");
@@ -277,14 +283,54 @@ export function AdminDashboard() {
   const [cropState, setCropState] = useState<{
     open: boolean;
     src: string;
-    target: "category" | "product";
+    target: "category" | "product" | "tile";
   }>({ open: false, src: "", target: "category" });
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const catDialogRef = useRef<HTMLDialogElement>(null);
 
-  const openCropper = (src: string, target: "category" | "product") => {
+  const openCropper = (src: string, target: "category" | "product" | "tile") => {
     setCropState({ open: true, src, target });
+  };
+
+  const openTileEditor = (tile: CollectionTile) => {
+    setEditingTile({ ...tile });
+    tileDialogRef.current?.showModal();
+  };
+
+  const saveTiles = (next: CollectionTile[]) => {
+    setTiles(next);
+    try {
+      localStorage.setItem(STORAGE_KEY_TILES, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleSaveTile = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingTile) return;
+    saveTiles(tiles.map((t) => (t.id === editingTile.id ? editingTile : t)));
+    tileDialogRef.current?.close();
+    showToast(isEn ? "Collection card updated" : "Kartu koleksi diperbarui");
+  };
+
+  const handleTileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !editingTile) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      showToast(isEn ? "Max file size is 1 MB" : "Ukuran foto maksimal 1 MB");
+      return;
+    }
+    const webpBlob = await convertToWebP(file, 0.85);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCropState({ open: true, src: reader.result, target: "tile" as "category" });
+      }
+    };
+    reader.readAsDataURL(webpBlob);
   };
 
   const handleCropApply = async (blob: Blob, dataUrl: string) => {
@@ -314,6 +360,15 @@ export function AdminDashboard() {
         isEn
           ? `Cropped & saved as WebP (${kb} KB).`
           : `Berhasil dipotong & diubah ke WebP (${kb} KB).`
+      );
+    } else if (target === "tile") {
+      setEditingTile((prev) =>
+        prev ? { ...prev, image: finalUrl, imagePosition: "50% 50%" } : prev
+      );
+      showToast(
+        isEn
+          ? `Cropped as WebP (${kb} KB). Click Save.`
+          : `Berhasil dipotong (${kb} KB). Klik Simpan.`
       );
     } else {
       addGalleryImage(finalUrl);
@@ -683,6 +738,8 @@ export function AdminDashboard() {
         if (savedInquiries) setInquiries(JSON.parse(savedInquiries));
         const savedCats = localStorage.getItem(STORAGE_KEY_CATEGORIES);
         if (savedCats) setCategories(JSON.parse(savedCats));
+        const savedTiles = localStorage.getItem(STORAGE_KEY_TILES);
+        if (savedTiles) setTiles(JSON.parse(savedTiles));
       } catch {
         // Ignore storage errors
       }
@@ -1233,6 +1290,52 @@ export function AdminDashboard() {
         {/* TAB: CATEGORIES */}
         {tab === "categories" && (
           <div className="admin-content">
+            {/* Landing Page 8-Card Collections (LIGHTING & OBJECT) */}
+            <div className="admin-panel">
+              <div className="admin-panel-head">
+                <div>
+                  <h2>
+                    {isEn
+                      ? "Landing Page Cards (Lighting & Object)"
+                      : "Kartu Halaman Utama (Lighting & Object)"}
+                  </h2>
+                  <p className="admin-demo-note" style={{ margin: "0.25rem 0 0" }}>
+                    {isEn
+                      ? "Edit the 8 category cards displayed on the home page."
+                      : "Ubah foto, judul, atau link untuk 8 kartu koleksi di halaman utama."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="admin-tile-grid">
+                {tiles.map((tile) => (
+                  <div key={tile.id} className="admin-tile-card">
+                    <div className="admin-tile-media">
+                      <img
+                        src={tile.image}
+                        alt={tile.title}
+                        style={{ objectPosition: tile.imagePosition || "50% 50%" }}
+                      />
+                    </div>
+                    <div className="admin-tile-body">
+                      <span className="eyebrow" style={{ marginBottom: "0.2rem" }}>
+                        {tile.group}
+                      </span>
+                      <strong>{tile.title}</strong>
+                      <button
+                        type="button"
+                        className="link-btn"
+                        style={{ justifySelf: "start", marginTop: "0.4rem" }}
+                        onClick={() => openTileEditor(tile)}
+                      >
+                        {isEn ? "Edit Photo / Title" : "Ubah Foto / Judul"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="admin-toolbar">
               <p className="admin-demo-note" style={{ margin: 0 }}>
                 {isEn
@@ -1815,6 +1918,95 @@ export function AdminDashboard() {
           </div>
         </form>
       </dialog>
+      {/* Native <dialog> Edit Landing Page Collection Card */}
+      <dialog
+        ref={tileDialogRef}
+        className="product-dialog admin-dialog"
+        aria-labelledby="tile-dialog-title"
+        onClick={(e) => {
+          if (e.target === tileDialogRef.current) tileDialogRef.current?.close();
+        }}
+      >
+        {editingTile && (
+          <form className="admin-form" onSubmit={handleSaveTile}>
+            <div className="admin-panel-head">
+              <h2 id="tile-dialog-title">
+                {isEn ? "Edit Collection Card" : "Ubah Kartu Koleksi"}
+              </h2>
+              <button
+                type="button"
+                className="dialog-close"
+                aria-label="Close"
+                onClick={() => tileDialogRef.current?.close()}
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="admin-form-grid">
+              <label className="field">
+                <span>{isEn ? "Title" : "Judul Kartu"}</span>
+                <input
+                  required
+                  value={editingTile.title}
+                  onChange={(e) =>
+                    setEditingTile({ ...editingTile, title: e.target.value })
+                  }
+                />
+              </label>
+
+              <label className="field">
+                <span>{isEn ? "Target Link" : "Link Tujuan"}</span>
+                <input
+                  required
+                  value={editingTile.href}
+                  onChange={(e) =>
+                    setEditingTile({ ...editingTile, href: e.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="field">
+              <span>
+                {isEn
+                  ? "Photo (Max 1 MB · Auto WebP + Square Crop)"
+                  : "Foto Kartu (Maks 1 MB · Otomatis WebP + Crop Kotak)"}
+              </span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleTileUpload}
+                className="admin-file-input"
+              />
+              <div className="admin-upload-preview">
+                <img src={editingTile.image} alt={editingTile.title} />
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => openCropper(editingTile.image, "tile")}
+                >
+                  {isEn ? "Crop / Adjust Photo" : "Potong / Atur Foto"}
+                </button>
+              </div>
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => tileDialogRef.current?.close()}
+              >
+                {isEn ? "Cancel" : "Batal"}
+              </button>
+              <button type="submit" className="btn btn-primary">
+                {isEn ? "Save" : "Simpan"}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+
       <ImageCropModal
         src={cropState.src}
         open={cropState.open}
