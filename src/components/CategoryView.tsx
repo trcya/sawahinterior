@@ -6,6 +6,23 @@ import { matchesProductQuery, type CategoryInfo, type Product } from "@/data/pro
 import { fetchLiveCategoryByKey, fetchLiveProducts } from "@/lib/catalogSync";
 import { useLang } from "./LanguageProvider";
 
+const SUB_ALIASES: Record<string, string[]> = {
+  "lampu-gantung": ["lampu-gantung", "pendant-lamp"],
+  "pendant-lamp": ["pendant-lamp", "lampu-gantung"],
+  "lampu-meja": ["lampu-meja", "table-lamp"],
+  "table-lamp": ["table-lamp", "lampu-meja"],
+  "lampu-lantai": ["lampu-lantai", "standing-lamp"],
+  "standing-lamp": ["standing-lamp", "lampu-lantai"],
+  "lampu-dinding": ["lampu-dinding", "wall-lamp"],
+  "wall-lamp": ["wall-lamp", "lampu-dinding"],
+};
+
+function matchesSubKey(productSub: string, activeSub: string): boolean {
+  if (activeSub === "semua") return true;
+  const aliases = SUB_ALIASES[activeSub] || [activeSub];
+  return aliases.includes(productSub);
+}
+
 interface CategoryViewProps {
   category: CategoryInfo;
   products: Product[];
@@ -50,8 +67,11 @@ export function CategoryView({ category, products, mode = "category" }: Category
   // Sync sub-category filter when navigated via ?sub=... (e.g. ?sub=lampu-gantung)
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get("sub");
-    if (param && liveCategory.subcategories.some((s) => s.key === param)) {
-      setActiveSub(param);
+    if (param) {
+      const matched = liveCategory.subcategories.find(
+        (s) => s.key === param || (SUB_ALIASES[param] || []).includes(s.key)
+      );
+      setActiveSub(matched ? matched.key : param);
     } else {
       setActiveSub("semua");
     }
@@ -81,7 +101,7 @@ export function CategoryView({ category, products, mode = "category" }: Category
   const q = query.trim().toLowerCase();
 
   const visibleProducts = liveProducts.filter((p) => {
-    const matchesSub = activeSub === "semua" || p.subcategory === activeSub;
+    const matchesSub = matchesSubKey(p.subcategory, activeSub);
     return matchesSub && matchesProductQuery(p, q);
   });
 
@@ -92,7 +112,7 @@ export function CategoryView({ category, products, mode = "category" }: Category
     .filter((sub) => activeSub === "semua" || sub.key === activeSub)
     .map((sub) => ({
       ...sub,
-      items: visibleProducts.filter((p) => p.subcategory === sub.key),
+      items: visibleProducts.filter((p) => matchesSubKey(p.subcategory, sub.key)),
     }))
     .filter((g) => g.items.length > 0);
 
