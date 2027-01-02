@@ -13,6 +13,7 @@ interface CategoryViewProps {
 export function CategoryView({ category, products }: CategoryViewProps) {
   const { lang, formatPrice } = useLang();
   const isEn = lang === "en";
+  const isRu = lang === "ru";
 
   const [activeSub, setActiveSub] = useState("semua");
   const [query, setQuery] = useState("");
@@ -72,11 +73,19 @@ export function CategoryView({ category, products }: CategoryViewProps) {
       <div className="section-head">
         <div className="cat-head-left">
           <p className="eyebrow">
-            {isEn ? `Sub-Category ${category.label}` : `Sub-Kategori ${category.label}`}
+            {isRu
+              ? `Подкатегория · ${category.label}`
+              : isEn
+                ? `Sub-Category ${category.label}`
+                : `Sub-Kategori ${category.label}`}
           </p>
           <h2>
             {visibleProducts.length}{" "}
-            {isEn ? `${category.label} Collection` : `Koleksi ${category.label}`}
+            {isRu
+              ? `Коллекция ${category.label}`
+              : isEn
+                ? `${category.label} Collection`
+                : `Koleksi ${category.label}`}
           </h2>
 
           {/* Left-aligned category dropdown */}
@@ -143,9 +152,11 @@ export function CategoryView({ category, products }: CategoryViewProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
-              isEn
-                ? `Search ${category.label.toLowerCase()}, material…`
-                : `Cari ${category.label.toLowerCase()}, material…`
+              isRu
+                ? `Поиск ${category.label.toLowerCase()}, материал…`
+                : isEn
+                  ? `Search ${category.label.toLowerCase()}, material…`
+                  : `Cari ${category.label.toLowerCase()}, material…`
             }
             aria-label={isEn ? "Search products" : "Cari produk"}
           />

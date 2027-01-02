@@ -3805,6 +3805,32 @@ p {
   border: 0;
 }
 
+/* Footer-style smooth scroll reveal (opacity + 14px rise, staggered) */
+.sr-reveal {
+  transition: opacity 0.9s ease var(--sr-d, 0ms),
+    translate 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) var(--sr-d, 0ms);
+}
+
+.sr-reveal[data-in="false"] {
+  opacity: 0;
+  translate: 0 14px;
+}
+
+.sr-reveal[data-in="true"] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-reveal {
+    transition: none;
+  }
+  .sr-reveal[data-in="false"] {
+    opacity: 1;
+    translate: none;
+  }
+}
+
 /* ==========================================================================
    Discord-style Square Image Crop Modal (ImageCropModal.tsx)
    ========================================================================== */

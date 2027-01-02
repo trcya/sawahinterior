@@ -7,6 +7,7 @@ import {
   type CollectionTile,
 } from "@/data/products";
 import { useLang } from "./LanguageProvider";
+import { ScrollReveal } from "./ScrollReveal";
 
 const STORAGE_KEY_TILES = "sawah-admin-collection-tiles";
 
@@ -58,60 +59,64 @@ export function CatalogSection() {
       <div className="container collection-rows">
         {/* Row 1: LIGHTING COLLECTION */}
         <div className="collection-row">
-          <div className="collection-head">
+          <ScrollReveal className="collection-head">
             <h2>{isRu ? "КОЛЛЕКЦИЯ ОСВЕЩЕНИЯ" : "LIGHTING COLLECTION"}</h2>
             <Link href="/kategori/lampu" className="collection-view-all">
               {viewAllLabel}
             </Link>
-          </div>
+          </ScrollReveal>
 
           <div className="collection-grid">
-            {lightingTiles.map((item) => (
-              <Link key={item.id} href={item.href} className="collection-tile">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  width={480}
-                  height={600}
-                  loading="lazy"
-                  style={{ objectPosition: item.imagePosition || "50% 50%" }}
-                />
-                <div className="collection-tile-veil" aria-hidden="true" />
-                <div className="collection-tile-label">
-                  <h3>{item.title}</h3>
-                  <span>{viewProductLabel}</span>
-                </div>
-              </Link>
+            {lightingTiles.map((item, idx) => (
+              <ScrollReveal key={item.id} delayMs={idx * 70}>
+                <Link href={item.href} className="collection-tile">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    width={480}
+                    height={600}
+                    loading="lazy"
+                    style={{ objectPosition: item.imagePosition || "50% 50%" }}
+                  />
+                  <div className="collection-tile-veil" aria-hidden="true" />
+                  <div className="collection-tile-label">
+                    <h3>{item.title}</h3>
+                    <span>{viewProductLabel}</span>
+                  </div>
+                </Link>
+              </ScrollReveal>
             ))}
           </div>
         </div>
 
         {/* Row 2: OBJECT COLLECTION */}
         <div className="collection-row">
-          <div className="collection-head">
+          <ScrollReveal className="collection-head">
             <h2>{isRu ? "КОЛЛЕКЦИЯ ОБЪЕКТОВ" : "OBJECT COLLECTION"}</h2>
             <Link href="/object" className="collection-view-all">
               {viewAllLabel}
             </Link>
-          </div>
+          </ScrollReveal>
 
           <div className="collection-grid">
-            {objectTiles.map((item) => (
-              <Link key={item.id} href={item.href} className="collection-tile">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  width={480}
-                  height={600}
-                  loading="lazy"
-                  style={{ objectPosition: item.imagePosition || "50% 50%" }}
-                />
-                <div className="collection-tile-veil" aria-hidden="true" />
-                <div className="collection-tile-label">
-                  <h3>{item.title}</h3>
-                  <span>{viewProductLabel}</span>
-                </div>
-              </Link>
+            {objectTiles.map((item, idx) => (
+              <ScrollReveal key={item.id} delayMs={idx * 70}>
+                <Link href={item.href} className="collection-tile">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    width={480}
+                    height={600}
+                    loading="lazy"
+                    style={{ objectPosition: item.imagePosition || "50% 50%" }}
+                  />
+                  <div className="collection-tile-veil" aria-hidden="true" />
+                  <div className="collection-tile-label">
+                    <h3>{item.title}</h3>
+                    <span>{viewProductLabel}</span>
+                  </div>
+                </Link>
+              </ScrollReveal>
             ))}
           </div>
         </div>
