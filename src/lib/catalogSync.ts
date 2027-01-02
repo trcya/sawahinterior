@@ -1,4 +1,4 @@
-import type { CategorySlug, Product, ProductAddon, ProductColor, ProductOptionGroup } from "@/data/products";
+import type { CategoryInfo, CategorySlug, Product, ProductAddon, ProductColor, ProductOptionGroup } from "@/data/products";
 import { supabase } from "./supabase";
 
 export const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
@@ -134,6 +134,36 @@ export async function fetchLiveProductById(id: string): Promise<Product | null> 
       const parsed = JSON.parse(saved) as Product[];
       if (Array.isArray(parsed)) {
         return parsed.find((p) => p.id === id) || null;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  return null;
+}
+
+export async function fetchLiveCategoryByKey(
+  key: CategorySlug
+): Promise<CategoryInfo | null> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (!error && data) {
+      return data as CategoryInfo;
+    }
+  }
+
+  try {
+    const saved = localStorage.getItem("sawah-admin-categories");
+    if (saved) {
+      const parsed = JSON.parse(saved) as CategoryInfo[];
+      if (Array.isArray(parsed)) {
+        return parsed.find((c) => c.key === key) || null;
       }
     }
   } catch {

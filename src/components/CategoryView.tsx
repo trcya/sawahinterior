@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { matchesProductQuery, type CategoryInfo, type Product } from "@/data/products";
-import { fetchLiveProducts } from "@/lib/catalogSync";
+import { fetchLiveCategoryByKey, fetchLiveProducts } from "@/lib/catalogSync";
 import { useLang } from "./LanguageProvider";
 
 interface CategoryViewProps {
@@ -17,6 +17,7 @@ export function CategoryView({ category, products, mode = "category" }: Category
   const isEn = lang === "en";
   const isRu = lang === "ru";
 
+  const [liveCategory, setLiveCategory] = useState<CategoryInfo>(category);
   const [liveProducts, setLiveProducts] = useState<Product[]>(products);
   const [activeSub, setActiveSub] = useState("semua");
   const [query, setQuery] = useState("");
@@ -34,6 +35,13 @@ export function CategoryView({ category, products, mode = "category" }: Category
         setLiveProducts(fetched);
       }
     });
+    if (mode === "category") {
+      fetchLiveCategoryByKey(category.key).then((cat) => {
+        if (active && cat) {
+          setLiveCategory(cat);
+        }
+      });
+    }
     return () => {
       active = false;
     };
@@ -42,12 +50,12 @@ export function CategoryView({ category, products, mode = "category" }: Category
   // Sync sub-category filter when navigated via ?sub=... (e.g. ?sub=lampu-gantung)
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get("sub");
-    if (param && category.subcategories.some((s) => s.key === param)) {
+    if (param && liveCategory.subcategories.some((s) => s.key === param)) {
       setActiveSub(param);
     } else {
       setActiveSub("semua");
     }
-  }, [category]);
+  }, [liveCategory]);
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
@@ -67,8 +75,8 @@ export function CategoryView({ category, products, mode = "category" }: Category
   }, []);
 
   const activeOption =
-    category.subcategories.find((s) => s.key === activeSub) ||
-    category.subcategories[0];
+    liveCategory.subcategories.find((s) => s.key === activeSub) ||
+    liveCategory.subcategories[0];
 
   const q = query.trim().toLowerCase();
 
@@ -78,7 +86,7 @@ export function CategoryView({ category, products, mode = "category" }: Category
   });
 
   // Group products by sub-category so each gets its own named row
-  const groups = category.subcategories
+  const groups = liveCategory.subcategories
     .filter((sub) => sub.key !== "semua")
     .filter((sub) => activeSub === "semua" || sub.key === activeSub)
     .map((sub) => ({
@@ -126,9 +134,9 @@ export function CategoryView({ category, products, mode = "category" }: Category
               <ul
                 className="cat-dropdown-menu"
                 role="listbox"
-                aria-label={`Filter ${category.label}`}
+                aria-label={`Filter ${liveCategory.label}`}
               >
-                {category.subcategories.map((sub) => {
+                {liveCategory.subcategories.map((sub) => {
                   const isActive = activeSub === sub.key;
                   return (
                     <li key={sub.key} role="option" aria-selected={isActive}>
