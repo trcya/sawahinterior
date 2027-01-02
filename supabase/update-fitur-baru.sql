@@ -4,10 +4,11 @@
 -- Semua produk, kategori, dan data yang sudah ada TETAP AMAN.
 -- =========================================================================
 
--- 1. Tambah kolom addons, colors & finishing pada tabel products (jika belum ada)
+-- 1. Tambah kolom addons, colors, option_groups & finishing pada tabel products (jika belum ada)
 alter table public.products
   add column if not exists addons jsonb not null default '[]'::jsonb,
   add column if not exists colors jsonb not null default '[]'::jsonb,
+  add column if not exists option_groups jsonb not null default '[]'::jsonb,
   add column if not exists finishing text;
 
 -- 2. Buat tabel projects untuk menu Our Project (jika belum ada)

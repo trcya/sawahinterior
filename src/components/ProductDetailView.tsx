@@ -21,8 +21,8 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const [sizeIndex, setSizeIndex] = useState(
     product.sizes.length <= 1 ? 0 : 1
   ); // Default: Medium (or index 0 if single size)
-  const [selectedColorIndex, setSelectedColorIndex] = useState(0);
-  const [useColorPhoto, setUseColorPhoto] = useState(false);
+  const [selectedGroupChoices, setSelectedGroupChoices] = useState<Record<string, number>>({});
+  const [activeOptionPhoto, setActiveOptionPhoto] = useState<string | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
   const [addedNote, setAddedNote] = useState("");
@@ -61,17 +61,25 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const handlePanEnd = () => setDragging(false);
 
   const activeSize = product.sizes[sizeIndex] || product.sizes[0];
-  const availableColors = product.colors || [];
-  const activeColor = availableColors[selectedColorIndex] || availableColors[0] || null;
+  const optionGroups =
+    product.optionGroups && product.optionGroups.length > 0
+      ? product.optionGroups.filter((g) => g.choices && g.choices.length > 0)
+      : product.colors && product.colors.length > 0
+        ? [
+            {
+              id: "default-color",
+              title: isRu ? "Цвет" : isEn ? "Color" : "Warna",
+              choices: product.colors,
+            },
+          ]
+        : [];
   const availableAddons = product.addons || [];
   const selectedAddons = availableAddons.filter((a) => selectedAddonIds.includes(a.id));
   const addonsUnitTotal = selectedAddons.reduce((sum, a) => sum + a.priceValue, 0);
   const unitPrice = activeSize.priceValue + addonsUnitTotal;
   const totalPrice = unitPrice * qty;
   const activePhoto =
-    useColorPhoto && activeColor?.image
-      ? activeColor.image
-      : product.gallery[selectedImage] || product.image;
+    activeOptionPhoto || product.gallery[selectedImage] || product.image;
 
   const toggleAddon = (id: string) => {
     setSelectedAddonIds((prev) =>
@@ -81,9 +89,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   };
 
   const buildWhatsAppMessage = () => {
-    const colorLineRu = activeColor ? `- Цвет: ${activeColor.name}` : null;
-    const colorLineEn = activeColor ? `- Color: ${activeColor.name}` : null;
-    const colorLineId = activeColor ? `- Warna: ${activeColor.name}` : null;
+    const optionLines = optionGroups
+      .map((g) => {
+        const idx = selectedGroupChoices[g.id] ?? -1;
+        const chosen = idx >= 0 ? g.choices[idx] : null;
+        return chosen ? `- ${g.title}: ${chosen.name}` : null;
+      })
+      .filter((line): line is string => Boolean(line));
 
     const addonLineRu = selectedAddons.length
       ? `- Дополнения: ${selectedAddons.map((a) => `${a.label} (+${formatPrice(a.priceValue)})`).join(", ")}`
@@ -103,7 +115,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Детали заказа:",
         `- Товар: ${product.title}`,
         `- Размер: ${activeSize.label} (${activeSize.dimensi})`,
-        ...(colorLineRu ? [colorLineRu] : []),
+        ...optionLines,
         ...(addonLineRu ? [addonLineRu] : []),
         `- Количество: ${qty}`,
         `- Примерная сумма: ${formatPrice(totalPrice)}`,
@@ -120,7 +132,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         "Order Details:",
         `- Product: ${product.title}`,
         `- Size: ${activeSize.label} (${activeSize.dimensi})`,
-        ...(colorLineEn ? [colorLineEn] : []),
+        ...optionLines,
         ...(addonLineEn ? [addonLineEn] : []),
         `- Quantity: ${qty}`,
         `- Estimated Total: ${formatPrice(totalPrice)}`,
@@ -136,7 +148,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       "Detail Pesanan:",
       `- Produk: ${product.title}`,
       `- Ukuran: ${activeSize.label} (${activeSize.dimensi})`,
-      ...(colorLineId ? [colorLineId] : []),
+      ...optionLines,
       ...(addonLineId ? [addonLineId] : []),
       `- Jumlah: ${qty}`,
       `- Estimasi Total: ${formatPrice(totalPrice)}`,
@@ -185,13 +197,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               <button
                 key={`${src}-${idx}`}
                 type="button"
-                className={`pdp-thumb${selectedImage === idx && !(useColorPhoto && activeColor?.image) ? " is-active" : ""}`}
+                className={`pdp-thumb${selectedImage === idx && !activeOptionPhoto ? " is-active" : ""}`}
                 onClick={() => {
                   setSelectedImage(idx);
-                  setUseColorPhoto(false);
+                  setActiveOptionPhoto(null);
                 }}
                 aria-label={`${isEn ? "View photo" : "Lihat foto"} ${idx + 1} ${product.title}`}
-                aria-pressed={selectedImage === idx && !(useColorPhoto && activeColor?.image)}
+                aria-pressed={selectedImage === idx && !activeOptionPhoto}
               >
                 <img src={src} alt="" width={88} height={88} />
               </button>
@@ -273,43 +285,60 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             </div>
           </div>
 
-          {availableColors.length > 0 && (
-            <div className="pdp-color-block">
-              <p className="pdp-label">
-                {isRu ? "ЦВЕТ" : isEn ? "COLOR" : "WARNA"}
-                {activeColor ? ` · ${activeColor.name}` : ""}
-              </p>
-              <div
-                className="pdp-color-list"
-                role="group"
-                aria-label={isEn ? "Select product color" : "Pilih warna produk"}
-              >
-                {availableColors.map((color, idx) => {
-                  const isActive = idx === selectedColorIndex;
-                  return (
-                    <button
-                      key={color.id}
-                      type="button"
-                      className={`pdp-color-btn${isActive ? " is-active" : ""}`}
-                      onClick={() => {
-                        setSelectedColorIndex(idx);
-                        if (color.image) {
-                          setUseColorPhoto(true);
-                        } else {
-                          setUseColorPhoto(false);
-                          setSelectedImage(0);
-                        }
-                        setAddedNote("");
-                      }}
-                      aria-pressed={isActive}
-                    >
-                      <span>{color.name}</span>
-                    </button>
-                  );
-                })}
+          {optionGroups.map((group) => {
+            const activeIdx = selectedGroupChoices[group.id] ?? -1;
+            const activeChoice = activeIdx >= 0 ? group.choices[activeIdx] || null : null;
+            return (
+              <div key={group.id} className="pdp-color-block">
+                <p className="pdp-label">
+                  {group.title.toUpperCase()}
+                  {` · ${activeChoice ? activeChoice.name : "Default"}`}
+                </p>
+                <div
+                  className="pdp-color-list"
+                  role="group"
+                  aria-label={group.title}
+                >
+                  <button
+                    type="button"
+                    className={`pdp-color-btn${activeIdx === -1 ? " is-active" : ""}`}
+                    onClick={() => {
+                      setSelectedGroupChoices((prev) => ({ ...prev, [group.id]: -1 }));
+                      setActiveOptionPhoto(null);
+                      setSelectedImage(0);
+                      setAddedNote("");
+                    }}
+                    aria-pressed={activeIdx === -1}
+                  >
+                    <span>Default</span>
+                  </button>
+                  {group.choices.map((choice, idx) => {
+                    const isActive = idx === activeIdx;
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className={`pdp-color-btn${isActive ? " is-active" : ""}`}
+                        onClick={() => {
+                          setSelectedGroupChoices((prev) => ({ ...prev, [group.id]: idx }));
+                          if (choice.image) {
+                            setActiveOptionPhoto(choice.image);
+                          } else {
+                            setActiveOptionPhoto(null);
+                            setSelectedImage(0);
+                          }
+                          setAddedNote("");
+                        }}
+                        aria-pressed={isActive}
+                      >
+                        <span>{choice.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })}
 
           {availableAddons.length > 0 && (
             <div className="pdp-addon-block">

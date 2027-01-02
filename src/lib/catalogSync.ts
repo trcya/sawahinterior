@@ -1,4 +1,4 @@
-import type { CategorySlug, Product, ProductAddon, ProductColor } from "@/data/products";
+import type { CategorySlug, Product, ProductAddon, ProductColor, ProductOptionGroup } from "@/data/products";
 import { supabase } from "./supabase";
 
 export const STORAGE_KEY_PRODUCTS = "sawah-admin-products";
@@ -26,6 +26,7 @@ export interface DbProductRow {
   sizes: Product["sizes"];
   addons?: ProductAddon[] | null;
   colors?: ProductColor[] | null;
+  option_groups?: ProductOptionGroup[] | null;
 }
 
 export function rowToProduct(row: DbProductRow): Product {
@@ -51,6 +52,7 @@ export function rowToProduct(row: DbProductRow): Product {
     sizes: row.sizes || [],
     addons: Array.isArray(row.addons) ? row.addons : [],
     colors: Array.isArray(row.colors) ? row.colors : [],
+    optionGroups: Array.isArray(row.option_groups) ? row.option_groups : [],
   };
 }
 

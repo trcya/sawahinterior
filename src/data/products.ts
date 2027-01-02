@@ -33,6 +33,12 @@ export interface ProductColor {
   image?: string;
 }
 
+export interface ProductOptionGroup {
+  id: string;
+  title: string;
+  choices: ProductColor[];
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -55,6 +61,7 @@ export interface Product {
   sizes: ProductSize[];
   addons?: ProductAddon[];
   colors?: ProductColor[];
+  optionGroups?: ProductOptionGroup[];
 }
 
 export interface CategoryInfo {

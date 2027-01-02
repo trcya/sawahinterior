@@ -9,8 +9,14 @@ import {
 } from "@/data/siteSettings";
 import { supabase } from "@/lib/supabase";
 
-export function HeroBackdrop() {
-  const [heroBg, setHeroBg] = useState<HeroBackgroundSettings>(DEFAULT_HERO_BG);
+interface HeroBackdropProps {
+  initialHeroBg?: HeroBackgroundSettings;
+}
+
+export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
+  const [heroBg, setHeroBg] = useState<HeroBackgroundSettings>(
+    initialHeroBg ?? DEFAULT_HERO_BG
+  );
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
@@ -31,6 +37,8 @@ export function HeroBackdrop() {
         }
       }
 
+      if (initialHeroBg) return;
+
       try {
         const saved = localStorage.getItem(STORAGE_KEY_HERO_BG);
         if (saved && active) {
@@ -46,7 +54,7 @@ export function HeroBackdrop() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialHeroBg]);
 
   const slides = heroBg.images.length > 0 ? heroBg.images : [DEFAULT_HERO_BG.image];
   const safeIndex = activeIndex % slides.length;

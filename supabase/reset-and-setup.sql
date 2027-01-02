@@ -53,6 +53,7 @@ create table public.products (
   sizes jsonb not null default '[]'::jsonb,
   addons jsonb not null default '[]'::jsonb,
   colors jsonb not null default '[]'::jsonb,
+  option_groups jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 

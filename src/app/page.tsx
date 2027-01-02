@@ -3,9 +3,32 @@ import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { HomeSections } from "@/components/HomeSections";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import {
+  normalizeHeroBg,
+  type HeroBackgroundSettings,
+} from "@/data/siteSettings";
+import { supabase } from "@/lib/supabase";
 
-export default function HomePage() {
-  const year = new Date().getFullYear();
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  let initialHeroBg: HeroBackgroundSettings | undefined;
+  if (supabase) {
+    try {
+      const { data } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "hero_bg")
+        .maybeSingle();
+      if (data?.value) {
+        initialHeroBg = normalizeHeroBg(
+          data.value as Partial<HeroBackgroundSettings>
+        );
+      }
+    } catch {
+      // Fallback to default on client
+    }
+  }
 
   return (
     <>
@@ -17,7 +40,7 @@ export default function HomePage() {
       <main id="konten-utama">
         {/* Full-screen scenic landscape hero */}
         <section className="hero-scenic" aria-label="Pemandangan Sawah Interior">
-          <HeroBackdrop />
+          <HeroBackdrop initialHeroBg={initialHeroBg} />
 
           <div className="container hero-scenic-content">
             <h1 className="sr-only">Sawah Interior</h1>

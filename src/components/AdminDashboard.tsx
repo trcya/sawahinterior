@@ -14,6 +14,7 @@ import {
   type Product,
   type ProductAddon,
   type ProductColor,
+  type ProductOptionGroup,
 } from "@/data/products";
 import {
   DEFAULT_PROJECTS,
@@ -164,6 +165,7 @@ interface DbProductRow {
   sizes: Product["sizes"];
   addons?: ProductAddon[] | null;
   colors?: ProductColor[] | null;
+  option_groups?: ProductOptionGroup[] | null;
 }
 
 function rowToProduct(row: DbProductRow): Product {
@@ -189,6 +191,7 @@ function rowToProduct(row: DbProductRow): Product {
     sizes: row.sizes || [],
     addons: Array.isArray(row.addons) ? row.addons : [],
     colors: Array.isArray(row.colors) ? row.colors : [],
+    optionGroups: Array.isArray(row.option_groups) ? row.option_groups : [],
   };
 }
 
@@ -215,6 +218,7 @@ function productToRow(p: Product): DbProductRow {
     sizes: p.sizes,
     addons: p.addons || [],
     colors: p.colors || [],
+    option_groups: p.optionGroups || [],
   };
 }
 
@@ -242,6 +246,7 @@ interface ProductFormState {
   gallery: string[];
   addons: ProductAddon[];
   colors: ProductColor[];
+  optionGroups: ProductOptionGroup[];
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -268,6 +273,7 @@ const EMPTY_FORM: ProductFormState = {
   gallery: ["/images/lamp-pendant.jpg"],
   addons: [],
   colors: [],
+  optionGroups: [],
 };
 
 const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
@@ -346,7 +352,9 @@ export function AdminDashboard() {
   const [previewSizeKey, setPreviewSizeKey] = useState<"small" | "medium" | "large" | "standard">("medium");
   const [previewMode, setPreviewMode] = useState<"detail" | "card">("detail");
   const [previewAddonIds, setPreviewAddonIds] = useState<string[]>([]);
-  const [previewColorIdx, setPreviewColorIdx] = useState(0);
+  const [previewColorIdx, setPreviewColorIdx] = useState(-1);
+  const [previewGroupChoices, setPreviewGroupChoices] = useState<Record<string, number>>({});
+  const [previewOptionPhoto, setPreviewOptionPhoto] = useState<string | null>(null);
   const [previewUseColorPhoto, setPreviewUseColorPhoto] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [editingCatKey, setEditingCatKey] = useState<string | null>(null);
@@ -929,6 +937,7 @@ export function AdminDashboard() {
       form.desc.trim() !== "" ||
       form.addons.length > 0 ||
       form.colors.length > 0 ||
+      form.optionGroups.length > 0 ||
       form.image !== EMPTY_FORM.image ||
       form.gallery.length > 1;
     if (!isDirty) return;
@@ -959,7 +968,7 @@ export function AdminDashboard() {
     setPreviewSizeKey("medium");
     setPreviewMode("detail");
     setPreviewAddonIds([]);
-    setPreviewColorIdx(0);
+    setPreviewColorIdx(-1);
     setPreviewUseColorPhoto(false);
     setUploadError("");
     setUploadStatus("");
@@ -985,10 +994,27 @@ export function AdminDashboard() {
     setPreviewSizeKey("medium");
     setPreviewMode("detail");
     setPreviewAddonIds([]);
-    setPreviewColorIdx(0);
+    setPreviewColorIdx(-1);
+    setPreviewGroupChoices({});
+    setPreviewOptionPhoto(null);
     setPreviewUseColorPhoto(false);
     setUploadError("");
     setUploadStatus("");
+    const initialGroups: ProductOptionGroup[] =
+      Array.isArray(p.optionGroups) && p.optionGroups.length > 0
+        ? p.optionGroups.map((g) => ({
+            ...g,
+            choices: g.choices.map((c) => ({ ...c })),
+          }))
+        : Array.isArray(p.colors) && p.colors.length > 0
+          ? [
+              {
+                id: "group-color",
+                title: isEn ? "Color" : "Warna",
+                choices: p.colors.map((c) => ({ ...c })),
+              },
+            ]
+          : [];
     setForm({
       id: p.id,
       title: p.title,
@@ -1013,8 +1039,136 @@ export function AdminDashboard() {
       gallery: p.gallery.length ? p.gallery : [p.image],
       addons: Array.isArray(p.addons) ? p.addons.map((a) => ({ ...a })) : [],
       colors: Array.isArray(p.colors) ? p.colors.map((c) => ({ ...c })) : [],
+      optionGroups: initialGroups,
     });
     dialogRef.current?.showModal();
+  };
+
+  const addOptionGroup = () => {
+    const id = `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const firstChoiceId = `choice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: [
+        ...prev.optionGroups,
+        {
+          id,
+          title: prev.optionGroups.length === 0 ? (isEn ? "Color" : "Warna") : "",
+          choices: [{ id: firstChoiceId, name: "", hex: "#8b5a2b", image: "" }],
+        },
+      ],
+    }));
+  };
+
+  const updateOptionGroupTitle = (groupId: string, title: string) => {
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: prev.optionGroups.map((g) =>
+        g.id === groupId ? { ...g, title } : g
+      ),
+    }));
+  };
+
+  const removeOptionGroup = (groupId: string) => {
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: prev.optionGroups.filter((g) => g.id !== groupId),
+    }));
+    setPreviewGroupChoices((prev) => {
+      const next = { ...prev };
+      delete next[groupId];
+      return next;
+    });
+  };
+
+  const addOptionChoice = (groupId: string) => {
+    const cid = `choice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: prev.optionGroups.map((g) =>
+        g.id === groupId
+          ? { ...g, choices: [...g.choices, { id: cid, name: "", hex: "#8b5a2b", image: "" }] }
+          : g
+      ),
+    }));
+  };
+
+  const updateOptionChoice = (
+    groupId: string,
+    choiceId: string,
+    patch: Partial<Pick<ProductColor, "name" | "hex" | "image">>
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: prev.optionGroups.map((g) =>
+        g.id === groupId
+          ? {
+              ...g,
+              choices: g.choices.map((c) =>
+                c.id === choiceId ? { ...c, ...patch } : c
+              ),
+            }
+          : g
+      ),
+    }));
+  };
+
+  const removeOptionChoice = (groupId: string, choiceId: string) => {
+    setForm((prev) => ({
+      ...prev,
+      optionGroups: prev.optionGroups.map((g) =>
+        g.id === groupId
+          ? { ...g, choices: g.choices.filter((c) => c.id !== choiceId) }
+          : g
+      ),
+    }));
+  };
+
+  const handleOptionChoiceImageUpload = async (
+    groupId: string,
+    choiceId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
+      return;
+    }
+    try {
+      const webpBlob = await convertToWebP(file);
+      if (webpBlob.size > MAX_IMAGE_BYTES) {
+        showToast(isEn ? "Converted WebP exceeds 1 MB" : "Hasil konversi WebP melebihi 1 MB");
+        return;
+      }
+      let finalUrl = "";
+      if (supabase) {
+        const path = `colors/opt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.webp`;
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
+        if (!upErr) {
+          finalUrl = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+        }
+      }
+      if (!finalUrl) {
+        finalUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Gagal membaca gambar"));
+          reader.readAsDataURL(webpBlob);
+        });
+      }
+      updateOptionChoice(groupId, choiceId, { image: finalUrl });
+      showToast(
+        isEn
+          ? `Option photo converted to WebP (${Math.round(webpBlob.size / 1024)} KB)`
+          : `Foto pilihan diubah ke WebP (${Math.round(webpBlob.size / 1024)} KB)`
+      );
+    } catch {
+      showToast(isEn ? "Failed to upload option photo" : "Gagal memproses foto pilihan");
+    }
   };
 
   const addColorRow = () => {
@@ -1153,6 +1307,21 @@ export function AdminDashboard() {
         .replace(/^-|-$/g, "") ||
       `produk-${Date.now()}`;
 
+    const cleanedGroups: ProductOptionGroup[] = form.optionGroups
+      .map((g) => ({
+        id: g.id,
+        title: g.title.trim() || (isEn ? "Option" : "Opsi"),
+        choices: g.choices
+          .map((c) => ({
+            id: c.id,
+            name: c.name.trim(),
+            hex: c.hex || "#8b5a2b",
+            ...(c.image?.trim() ? { image: c.image.trim() } : {}),
+          }))
+          .filter((c) => c.name.length > 0),
+      }))
+      .filter((g) => g.choices.length > 0);
+
     const built: Product = {
       id: slug,
       title: form.title.trim(),
@@ -1196,14 +1365,8 @@ export function AdminDashboard() {
           priceValue: Math.max(0, Number(a.priceValue) || 0),
         }))
         .filter((a) => a.label.length > 0),
-      colors: form.colors
-        .map((c) => ({
-          id: c.id,
-          name: c.name.trim(),
-          hex: c.hex || "#8b5a2b",
-          ...(c.image?.trim() ? { image: c.image.trim() } : {}),
-        }))
-        .filter((c) => c.name.length > 0),
+      colors: cleanedGroups[0]?.choices || [],
+      optionGroups: cleanedGroups,
     };
 
     if (dbMode === "supabase" && supabase) {
@@ -1213,9 +1376,16 @@ export function AdminDashboard() {
         if (
           error.message.includes("addons") ||
           error.message.includes("colors") ||
+          error.message.includes("option_groups") ||
           error.message.includes("finishing")
         ) {
-          const { addons: _omitA, colors: _omitC, finishing: _omitF, ...rowBase } = row;
+          const {
+            addons: _omitA,
+            colors: _omitC,
+            option_groups: _omitOG,
+            finishing: _omitF,
+            ...rowBase
+          } = row;
           const retry = await supabase.from("products").upsert(rowBase);
           if (retry.error) {
             showToast(`Error Supabase: ${retry.error.message}`);
@@ -1223,7 +1393,7 @@ export function AdminDashboard() {
           }
           showToast(
             isEn
-              ? "Saved (run SQL migration for addons/colors/finishing in Supabase)"
+              ? "Saved (run SQL migration update-fitur-baru.sql in Supabase)"
               : "Tersimpan (jalankan SQL update-fitur-baru.sql di Supabase)"
           );
         } else {
@@ -2871,112 +3041,191 @@ export function AdminDashboard() {
                 )}
               </div>
 
-              {/* Custom Color Options Editor */}
+              {/* Custom Option Groups Editor (e.g. Color, Lampshade, Cord) */}
               <div className="admin-addons-box">
                 <div className="admin-addons-head">
                   <span className="admin-sizes-heading">
-                    {isEn ? "Color Options (Optional · Customizable)" : "Pilihan Warna (Opsional · Bisa Diedit)"}
+                    {isEn
+                      ? "Product Options (Customizable · Multi-Group)"
+                      : "Pilihan Varian / Opsi (Nama & Grup Bisa Diatur)"}
                   </span>
                   <button
                     type="button"
                     className="btn btn-ghost admin-addon-add-btn"
-                    onClick={addColorRow}
+                    onClick={addOptionGroup}
                   >
-                    + {isEn ? "Add Color" : "Tambah Warna"}
+                    + {isEn ? "Add Option Group" : "Tambah Grup Opsi"}
                   </button>
                 </div>
 
-                {form.colors.length === 0 ? (
+                {form.optionGroups.length === 0 ? (
                   <p className="admin-addons-empty">
                     {isEn
-                      ? "No color variants yet. Click + Add Color to let customers choose colors (e.g. Natural Teak, Walnut, Whitewash)."
-                      : "Belum ada pilihan warna. Klik + Tambah Warna agar pembeli bisa memilih warna (mis. Natural Teak, Walnut, Whitewash)."}
+                      ? "No option groups yet. Click + Add Option Group to create Color, Lampshade, Cord, or any custom variant."
+                      : "Belum ada grup opsi. Klik + Tambah Grup Opsi untuk membuat pilihan seperti Color, Lampshade, Rangka, dll."}
                   </p>
                 ) : (
                   <div className="admin-addons-list">
-                    {form.colors.map((color, idx) => (
-                      <div key={color.id} className="admin-color-card">
+                    {form.optionGroups.map((group, gIdx) => (
+                      <div key={group.id} className="admin-color-card" style={{ gap: "0.75rem" }}>
                         <div className="admin-color-row admin-color-row-text">
                           <label className="field">
                             <span>
-                              {isEn ? `Color Name #${idx + 1}` : `Nama Warna #${idx + 1}`}
+                              {isEn ? `Option Title #${gIdx + 1}` : `Judul Opsi #${gIdx + 1}`}
                             </span>
                             <input
-                              value={color.name}
+                              value={group.title}
                               onChange={(e) =>
-                                updateColorRow(color.id, { name: e.target.value })
+                                updateOptionGroupTitle(group.id, e.target.value)
                               }
                               placeholder={
-                                isEn ? "e.g. Natural Teak / Black" : "Contoh: Natural Teak / Black"
+                                isEn
+                                  ? "e.g. Color, Lampshade, Cord"
+                                  : "Contoh: Color, Lampshade, Finishing"
                               }
                             />
                           </label>
                           <button
                             type="button"
                             className="admin-addon-remove"
-                            onClick={() => removeColorRow(color.id)}
-                            aria-label={isEn ? "Remove color" : "Hapus warna"}
-                            title={isEn ? "Remove color" : "Hapus warna"}
+                            onClick={() => removeOptionGroup(group.id)}
+                            aria-label={isEn ? "Remove option group" : "Hapus grup opsi"}
+                            title={isEn ? "Remove option group" : "Hapus grup opsi"}
                           >
                             &times;
                           </button>
                         </div>
 
-                        <div className="admin-color-media-row">
-                          {color.image ? (
-                            <div className="admin-color-thumb-wrap">
-                              <img src={color.image} alt={color.name || "Color"} />
-                              <button
-                                type="button"
-                                className="admin-color-clear"
-                                onClick={() => updateColorRow(color.id, { image: "" })}
-                                title={isEn ? "Use default main photo" : "Gunakan foto utama default"}
-                              >
-                                &times;
-                              </button>
+                        <div className="admin-addons-list">
+                          {group.choices.map((choice, cIdx) => (
+                            <div key={choice.id} className="admin-color-card">
+                              <div className="admin-color-row admin-color-row-text">
+                                <label className="field">
+                                  <span>
+                                    {isEn
+                                      ? `Choice #${cIdx + 1}`
+                                      : `Pilihan #${cIdx + 1}`}
+                                  </span>
+                                  <input
+                                    value={choice.name}
+                                    onChange={(e) =>
+                                      updateOptionChoice(group.id, choice.id, {
+                                        name: e.target.value,
+                                      })
+                                    }
+                                    placeholder={
+                                      isEn
+                                        ? "e.g. Natural / Black / Dome"
+                                        : "Contoh: Natural / Black / Dome"
+                                    }
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  className="admin-addon-remove"
+                                  onClick={() => removeOptionChoice(group.id, choice.id)}
+                                  aria-label={isEn ? "Remove choice" : "Hapus pilihan"}
+                                  title={isEn ? "Remove choice" : "Hapus pilihan"}
+                                >
+                                  &times;
+                                </button>
+                              </div>
+
+                              <div className="admin-color-media-row">
+                                {choice.image ? (
+                                  <div className="admin-color-thumb-wrap">
+                                    <img
+                                      src={choice.image}
+                                      alt={choice.name || "Option"}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="admin-color-clear"
+                                      onClick={() =>
+                                        updateOptionChoice(group.id, choice.id, {
+                                          image: "",
+                                        })
+                                      }
+                                      title={
+                                        isEn
+                                          ? "Use default main photo"
+                                          : "Gunakan foto utama default"
+                                      }
+                                    >
+                                      &times;
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="admin-color-default-tag">
+                                    {isEn ? "Default: Main Photo" : "Default: Foto Utama"}
+                                  </span>
+                                )}
+                                <label className="btn btn-ghost admin-color-upload-btn">
+                                  <span>
+                                    {choice.image
+                                      ? isEn
+                                        ? "Change Photo"
+                                        : "Ganti Foto"
+                                      : isEn
+                                        ? "+ Photo"
+                                        : "+ Foto"}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    onChange={(e) =>
+                                      handleOptionChoiceImageUpload(
+                                        group.id,
+                                        choice.id,
+                                        e
+                                      )
+                                    }
+                                    hidden
+                                  />
+                                </label>
+                                {form.gallery.length > 0 && (
+                                  <select
+                                    value={choice.image || ""}
+                                    onChange={(e) =>
+                                      updateOptionChoice(group.id, choice.id, {
+                                        image: e.target.value,
+                                      })
+                                    }
+                                    aria-label={
+                                      isEn ? "Pick from gallery" : "Pilih dari galeri"
+                                    }
+                                    className="admin-color-gallery-select"
+                                  >
+                                    <option value="">
+                                      {isEn
+                                        ? "— Pick from gallery —"
+                                        : "— Pilih dari galeri —"}
+                                    </option>
+                                    {form.gallery.map((g, gi) => (
+                                      <option
+                                        key={`${g.slice(0, 20)}-${gi}`}
+                                        value={g}
+                                      >
+                                        {isEn
+                                          ? `Gallery Photo #${gi + 1}`
+                                          : `Foto Galeri #${gi + 1}`}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
                             </div>
-                          ) : (
-                            <span className="admin-color-default-tag">
-                              {isEn ? "Default: Main Photo" : "Default: Foto Utama"}
-                            </span>
-                          )}
-                          <label className="btn btn-ghost admin-color-upload-btn">
-                            <span>
-                              {color.image
-                                ? isEn
-                                  ? "Change Photo"
-                                  : "Ganti Foto"
-                                : isEn
-                                  ? "+ Photo for this color"
-                                  : "+ Foto Warna Ini"}
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              onChange={(e) => handleColorImageUpload(color.id, e)}
-                              hidden
-                            />
-                          </label>
-                          {form.gallery.length > 0 && (
-                            <select
-                              value={color.image || ""}
-                              onChange={(e) =>
-                                updateColorRow(color.id, { image: e.target.value })
-                              }
-                              aria-label={isEn ? "Pick from gallery" : "Pilih dari galeri"}
-                              className="admin-color-gallery-select"
-                            >
-                              <option value="">
-                                {isEn ? "— Pick from gallery —" : "— Pilih dari galeri —"}
-                              </option>
-                              {form.gallery.map((g, gi) => (
-                                <option key={`${g.slice(0, 20)}-${gi}`} value={g}>
-                                  {isEn ? `Gallery Photo #${gi + 1}` : `Foto Galeri #${gi + 1}`}
-                                </option>
-                              ))}
-                            </select>
-                          )}
+                          ))}
                         </div>
+
+                        <button
+                          type="button"
+                          className="btn btn-ghost admin-addon-add-btn"
+                          style={{ justifySelf: "start" }}
+                          onClick={() => addOptionChoice(group.id)}
+                        >
+                          + {isEn ? "Add Choice" : "Tambah Pilihan"}
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -3110,13 +3359,15 @@ export function AdminDashboard() {
                   activeCategoryObj.subcategories.find(
                     (s) => s.key === form.subcategory
                   ) || activeCategoryObj.subcategories[0];
-                const validColors = form.colors.filter((c) => c.name.trim());
-                const activePreviewColor =
-                  validColors[previewColorIdx] || validColors[0] || null;
+                const previewGroups = form.optionGroups
+                  .map((g) => ({
+                    ...g,
+                    title: g.title.trim() || (isEn ? "Option" : "Opsi"),
+                    choices: g.choices.filter((c) => c.name.trim()),
+                  }))
+                  .filter((g) => g.choices.length > 0);
                 const previewImg =
-                  (previewMode === "detail" &&
-                    previewUseColorPhoto &&
-                    activePreviewColor?.image) ||
+                  (previewMode === "detail" && previewOptionPhoto) ||
                   form.image.trim() ||
                   form.gallery[0] ||
                   "/images/decor.jpg";
@@ -3200,7 +3451,7 @@ export function AdminDashboard() {
                             type="button"
                             className={`admin-preview-thumb${src === previewImg ? " is-active" : ""}`}
                             onClick={() => {
-                              setPreviewUseColorPhoto(false);
+                              setPreviewOptionPhoto(null);
                               setAsThumbnail(src);
                             }}
                           >
@@ -3240,30 +3491,47 @@ export function AdminDashboard() {
                         </div>
                       </div>
 
-                      {form.colors.some((c) => c.name.trim()) && (
-                        <div className="admin-preview-size-group">
-                          <span className="admin-preview-size-label">
-                            {isEn ? "Color" : "Warna"}
-                          </span>
-                          <div className="admin-preview-colors">
-                            {form.colors
-                              .filter((c) => c.name.trim())
-                              .map((color, idx) => (
+                      {previewGroups.map((group) => {
+                        const activeIdx = previewGroupChoices[group.id] ?? -1;
+                        return (
+                          <div key={group.id} className="admin-preview-size-group">
+                            <span className="admin-preview-size-label">
+                              {group.title}
+                            </span>
+                            <div className="admin-preview-colors">
+                              <button
+                                type="button"
+                                className={`admin-preview-color-chip${activeIdx === -1 ? " is-active" : ""}`}
+                                onClick={() => {
+                                  setPreviewGroupChoices((prev) => ({
+                                    ...prev,
+                                    [group.id]: -1,
+                                  }));
+                                  setPreviewOptionPhoto(null);
+                                }}
+                              >
+                                <span>Default</span>
+                              </button>
+                              {group.choices.map((choice, idx) => (
                                 <button
-                                  key={color.id}
+                                  key={choice.id}
                                   type="button"
-                                  className={`admin-preview-color-chip${idx === previewColorIdx ? " is-active" : ""}`}
+                                  className={`admin-preview-color-chip${idx === activeIdx ? " is-active" : ""}`}
                                   onClick={() => {
-                                    setPreviewColorIdx(idx);
-                                    setPreviewUseColorPhoto(Boolean(color.image));
+                                    setPreviewGroupChoices((prev) => ({
+                                      ...prev,
+                                      [group.id]: idx,
+                                    }));
+                                    setPreviewOptionPhoto(choice.image || null);
                                   }}
                                 >
-                                  <span>{color.name}</span>
+                                  <span>{choice.name}</span>
                                 </button>
                               ))}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })}
 
                       {validAddons.length > 0 && (
                         <div className="admin-preview-size-group">
