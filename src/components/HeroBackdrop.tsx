@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
   DEFAULT_HERO_BG,
@@ -72,22 +73,36 @@ export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
     <>
       {slides.map((src, idx) => {
         const isActive = idx === safeIndex;
+        const canOptimize = src.startsWith("/") || src.startsWith("https://");
         return (
           <div
             key={`${src.slice(0, 32)}-${idx}`}
             className={`hero-scenic-fallback hero-slide${isActive ? " is-active" : ""}`}
-            data-transition={heroBg.transition}
+            data-transition={slides.length > 1 ? heroBg.transition : "none"}
             aria-hidden="true"
           >
-            <img
-              src={src}
-              alt=""
-              className="hero-scenic-img"
-              style={{ objectPosition: heroBg.position || "50% 50%" }}
-              fetchPriority={idx === 0 ? "high" : "low"}
-              loading={idx === 0 ? "eager" : "lazy"}
-              decoding={idx === 0 ? "sync" : "async"}
-            />
+            {canOptimize ? (
+              <Image
+                src={src}
+                alt=""
+                fill
+                sizes="100vw"
+                quality={75}
+                priority={idx === 0}
+                className="hero-scenic-img"
+                style={{ objectPosition: heroBg.position || "50% 50%" }}
+              />
+            ) : (
+              <img
+                src={src}
+                alt=""
+                className="hero-scenic-img"
+                style={{ objectPosition: heroBg.position || "50% 50%" }}
+                fetchPriority={idx === 0 ? "high" : "low"}
+                loading={idx === 0 ? "eager" : "lazy"}
+                decoding="async"
+              />
+            )}
           </div>
         );
       })}

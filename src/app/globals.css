@@ -587,6 +587,10 @@ p {
 }
 
 @media (max-width: 760px) {
+  .film-grain {
+    display: none;
+  }
+
   .hero-scenic-fallback {
     background-position: center center !important;
   }
@@ -4628,7 +4632,7 @@ p {
 
 @keyframes pageEnter {
   from {
-    opacity: 0;
+    opacity: 0.98;
   }
   to {
     opacity: 1;
@@ -5457,4 +5461,18 @@ p {
     max-width: 96vw;
     padding: 1rem;
   }
+}
+
+/* Hide Google Translate top banner & tooltips while keeping dropdown active */
+.goog-te-banner-frame,
+iframe.skiptranslate,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-tooltip,
+.goog-tooltip:hover {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
 }

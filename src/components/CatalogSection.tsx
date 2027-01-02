@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -82,6 +83,34 @@ export function CatalogSection({ initialTiles }: CatalogSectionProps) {
   const lightingTiles = tiles.filter((t) => t.group === "lighting");
   const objectTiles = tiles.filter((t) => t.group === "object");
 
+  const renderTileImg = (item: CollectionTile) => {
+    const canOptimize = item.image.startsWith("/") || item.image.startsWith("https://");
+    if (canOptimize) {
+      return (
+        <Image
+          src={item.image}
+          alt={item.title}
+          width={480}
+          height={600}
+          sizes="(max-width: 600px) 50vw, 25vw"
+          quality={75}
+          loading="lazy"
+          style={{ objectPosition: item.imagePosition || "50% 50%" }}
+        />
+      );
+    }
+    return (
+      <img
+        src={item.image}
+        alt={item.title}
+        width={480}
+        height={600}
+        loading="lazy"
+        style={{ objectPosition: item.imagePosition || "50% 50%" }}
+      />
+    );
+  };
+
   const viewAllLabel = isRu ? "СМОТРЕТЬ ВСЕ" : isId ? "LIHAT SEMUA" : "VIEW ALL";
   const viewProductLabel = isRu
     ? "СМОТРЕТЬ →"
@@ -105,14 +134,7 @@ export function CatalogSection({ initialTiles }: CatalogSectionProps) {
             {lightingTiles.map((item, idx) => (
               <ScrollReveal key={item.id} delayMs={idx * 70}>
                 <Link href={item.href} className="collection-tile">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    width={480}
-                    height={600}
-                    loading="lazy"
-                    style={{ objectPosition: item.imagePosition || "50% 50%" }}
-                  />
+                  {renderTileImg(item)}
                   <div className="collection-tile-veil" aria-hidden="true" />
                   <div className="collection-tile-label">
                     <h3>{item.title}</h3>
@@ -137,14 +159,7 @@ export function CatalogSection({ initialTiles }: CatalogSectionProps) {
             {objectTiles.map((item, idx) => (
               <ScrollReveal key={item.id} delayMs={idx * 70}>
                 <Link href={item.href} className="collection-tile">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    width={480}
-                    height={600}
-                    loading="lazy"
-                    style={{ objectPosition: item.imagePosition || "50% 50%" }}
-                  />
+                  {renderTileImg(item)}
                   <div className="collection-tile-veil" aria-hidden="true" />
                   <div className="collection-tile-label">
                     <h3>{item.title}</h3>
