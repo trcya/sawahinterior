@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import {
   DEFAULT_HERO_BG,
   STORAGE_KEY_HERO_BG,
+  normalizeHeroBg,
   type HeroBackgroundSettings,
 } from "@/data/siteSettings";
 import { supabase } from "@/lib/supabase";
 
 export function HeroBackdrop() {
   const [heroBg, setHeroBg] = useState<HeroBackgroundSettings>(DEFAULT_HERO_BG);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -24,7 +26,7 @@ export function HeroBackdrop() {
 
         if (!active) return;
         if (!error && data?.value) {
-          setHeroBg({ ...DEFAULT_HERO_BG, ...(data.value as Partial<HeroBackgroundSettings>) });
+          setHeroBg(normalizeHeroBg(data.value as Partial<HeroBackgroundSettings>));
           return;
         }
       }
@@ -33,7 +35,7 @@ export function HeroBackdrop() {
         const saved = localStorage.getItem(STORAGE_KEY_HERO_BG);
         if (saved && active) {
           const parsed = JSON.parse(saved) as Partial<HeroBackgroundSettings>;
-          setHeroBg({ ...DEFAULT_HERO_BG, ...parsed });
+          setHeroBg(normalizeHeroBg(parsed));
         }
       } catch {
         // Ignore storage errors
@@ -46,16 +48,35 @@ export function HeroBackdrop() {
     };
   }, []);
 
+  const slides = heroBg.images.length > 0 ? heroBg.images : [DEFAULT_HERO_BG.image];
+  const safeIndex = activeIndex % slides.length;
+
+  useEffect(() => {
+    if (slides.length <= 1 || heroBg.useVideo) return;
+    const ms = Math.max(2, heroBg.intervalSec || 5) * 1000;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % slides.length);
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [slides.length, heroBg.intervalSec, heroBg.useVideo]);
+
   return (
     <>
-      <div
-        className="hero-scenic-fallback"
-        style={{
-          backgroundImage: `url('${heroBg.image || DEFAULT_HERO_BG.image}')`,
-          backgroundPosition: heroBg.position || "50% 50%",
-        }}
-        aria-hidden="true"
-      />
+      {slides.map((src, idx) => {
+        const isActive = idx === safeIndex;
+        return (
+          <div
+            key={`${src.slice(0, 32)}-${idx}`}
+            className={`hero-scenic-fallback hero-slide${isActive ? " is-active" : ""}`}
+            data-transition={heroBg.transition}
+            style={{
+              backgroundImage: `url('${src}')`,
+              backgroundPosition: heroBg.position || "50% 50%",
+            }}
+            aria-hidden="true"
+          />
+        );
+      })}
 
       {heroBg.useVideo && (
         <video
@@ -65,7 +86,7 @@ export function HeroBackdrop() {
           loop
           playsInline
           preload="auto"
-          poster={heroBg.image || DEFAULT_HERO_BG.image}
+          poster={slides[0] || DEFAULT_HERO_BG.image}
           aria-hidden="true"
         >
           <source src="/videos/scenic.mp4" type="video/mp4" />

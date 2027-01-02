@@ -571,11 +571,47 @@ p {
 
 .hero-scenic-fallback {
   position: absolute;
-  inset: -4%;
+  inset: 0;
   background-size: cover;
   background-position: center;
   filter: sepia(0.28) brightness(0.72) contrast(1.02);
-  animation: kenBurns 26s ease-in-out infinite alternate;
+}
+
+.hero-slide {
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-slide.is-active {
+  opacity: 1;
+  z-index: 1;
+}
+
+.hero-slide[data-transition="fade"] {
+  transition: opacity 0.95s ease-in-out;
+}
+
+.hero-slide[data-transition="slide"] {
+  transform: translate3d(5%, 0, 0);
+  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-slide[data-transition="slide"].is-active {
+  transform: translate3d(0, 0, 0);
+}
+
+.hero-slide[data-transition="zoom-fade"] {
+  transform: scale(1.06);
+  transition: opacity 1s ease, transform 1.2s ease-out;
+}
+
+.hero-slide[data-transition="zoom-fade"].is-active {
+  transform: scale(1);
+}
+
+.hero-slide[data-transition="none"] {
+  transition: none;
 }
 
 .hero-video {
@@ -2884,6 +2920,11 @@ p {
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
+}
+
+.admin-hero-preview-col {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .admin-hero-preview-box {

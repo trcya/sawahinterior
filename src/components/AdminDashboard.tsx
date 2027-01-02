@@ -22,7 +22,9 @@ import {
 import {
   DEFAULT_HERO_BG,
   STORAGE_KEY_HERO_BG,
+  normalizeHeroBg,
   type HeroBackgroundSettings,
+  type HeroTransitionType,
 } from "@/data/siteSettings";
 import { supabase } from "@/lib/supabase";
 import { ImageCropModal } from "./ImageCropModal";
@@ -362,6 +364,8 @@ export function AdminDashboard() {
   const [heroUploadStatus, setHeroUploadStatus] = useState("");
   const [heroUploadError, setHeroUploadError] = useState("");
   const [heroUploading, setHeroUploading] = useState(false);
+  const [heroPreviewIdx, setHeroPreviewIdx] = useState(0);
+  const [newHeroUrl, setNewHeroUrl] = useState("");
 
   const openCropper = (src: string, target: "category" | "product" | "tile") => {
     setCropState({ open: true, src, target });
@@ -787,14 +791,14 @@ export function AdminDashboard() {
       }
 
       if (!heroRes.error && heroRes.data?.value) {
-        const merged = { ...DEFAULT_HERO_BG, ...(heroRes.data.value as Partial<HeroBackgroundSettings>) };
+        const merged = normalizeHeroBg(heroRes.data.value as Partial<HeroBackgroundSettings>);
         setHeroBg(merged);
         setHeroPos(parsePos(merged.position));
       } else {
         try {
           const savedHero = localStorage.getItem(STORAGE_KEY_HERO_BG);
           if (savedHero) {
-            const merged = { ...DEFAULT_HERO_BG, ...(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>) };
+            const merged = normalizeHeroBg(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>);
             setHeroBg(merged);
             setHeroPos(parsePos(merged.position));
           }
@@ -847,7 +851,7 @@ export function AdminDashboard() {
         if (savedProj) setProjectsList(JSON.parse(savedProj));
         const savedHero = localStorage.getItem(STORAGE_KEY_HERO_BG);
         if (savedHero) {
-          const merged = { ...DEFAULT_HERO_BG, ...(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>) };
+          const merged = normalizeHeroBg(JSON.parse(savedHero) as Partial<HeroBackgroundSettings>);
           setHeroBg(merged);
           setHeroPos(parsePos(merged.position));
         }
@@ -1283,57 +1287,84 @@ export function AdminDashboard() {
     showToast(isEn ? "Project deleted" : "Project dihapus");
   };
 
+  useEffect(() => {
+    if (tab !== "overview" || heroBg.images.length <= 1 || heroBg.useVideo) return;
+    const ms = Math.max(2, heroBg.intervalSec || 5) * 1000;
+    const timer = window.setInterval(() => {
+      setHeroPreviewIdx((prev) => (prev + 1) % heroBg.images.length);
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [tab, heroBg.images.length, heroBg.intervalSec, heroBg.useVideo]);
+
   const handleHeroBgUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
     setHeroUploadError("");
     setHeroUploadStatus("");
 
-    if (!file.type.startsWith("image/")) {
-      setHeroUploadError(isEn ? "Please select an image file" : "Pilih file gambar (PNG/JPG/WebP)");
-      return;
-    }
-
     setHeroUploading(true);
     try {
-      const webpBlob = await convertToWebP(file);
-      if (webpBlob.size > MAX_IMAGE_BYTES) {
-        setHeroUploadError(isEn ? "Converted WebP still exceeds 1 MB" : "Hasil konversi WebP masih melebihi 1 MB");
-        return;
-      }
+      const addedUrls: string[] = [];
+      let totalKb = 0;
 
-      let finalUrl = "";
-      if (supabase) {
-        const path = `hero/hero-${Date.now()}.webp`;
-        const { error: upErr } = await supabase.storage
-          .from(STORAGE_BUCKET)
-          .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
-        if (!upErr) {
-          const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-          finalUrl = data.publicUrl;
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) {
+          setHeroUploadError(isEn ? "Please select image files only" : "Pilih file gambar (PNG/JPG/WebP)");
+          continue;
         }
+
+        const webpBlob = await convertToWebP(file);
+        if (webpBlob.size > MAX_IMAGE_BYTES) {
+          setHeroUploadError(isEn ? "Converted WebP still exceeds 1 MB" : "Hasil konversi WebP masih melebihi 1 MB");
+          continue;
+        }
+
+        totalKb += Math.round(webpBlob.size / 1024);
+        let finalUrl = "";
+        if (supabase) {
+          const path = `hero/hero-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.webp`;
+          const { error: upErr } = await supabase.storage
+            .from(STORAGE_BUCKET)
+            .upload(path, webpBlob, { contentType: "image/webp", upsert: false });
+          if (!upErr) {
+            const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+            finalUrl = data.publicUrl;
+          }
+        }
+
+        if (!finalUrl) {
+          finalUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => reject(new Error("Gagal membaca data gambar"));
+            reader.readAsDataURL(webpBlob);
+          });
+        }
+
+        addedUrls.push(finalUrl);
       }
 
-      if (!finalUrl) {
-        finalUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ""));
-          reader.onerror = () => reject(new Error("Gagal membaca data gambar"));
-          reader.readAsDataURL(webpBlob);
+      if (addedUrls.length > 0) {
+        setHeroBg((prev) => {
+          const isOnlyDefault =
+            prev.images.length === 1 && prev.images[0] === DEFAULT_HERO_BG.image;
+          const nextImages = isOnlyDefault
+            ? addedUrls
+            : [...prev.images, ...addedUrls];
+          return {
+            ...prev,
+            image: nextImages[0],
+            images: nextImages,
+            useVideo: false,
+          };
         });
+        setHeroUploadStatus(
+          isEn
+            ? `Added ${addedUrls.length} WebP image(s) (${totalKb} KB total)`
+            : `Berhasil menambahkan ${addedUrls.length} foto WebP (${totalKb} KB)`
+        );
       }
-
-      setHeroBg((prev) => ({
-        ...prev,
-        image: finalUrl,
-        useVideo: false,
-      }));
-      setHeroUploadStatus(
-        isEn
-          ? `Converted to WebP (${Math.round(webpBlob.size / 1024)} KB)`
-          : `Berhasil diubah ke WebP (${Math.round(webpBlob.size / 1024)} KB)`
-      );
     } catch (err) {
       setHeroUploadError(err instanceof Error ? err.message : "Gagal memproses foto background");
     } finally {
@@ -1341,13 +1372,43 @@ export function AdminDashboard() {
     }
   };
 
+  const addHeroUrl = () => {
+    const clean = newHeroUrl.trim();
+    if (!clean) return;
+    setHeroBg((prev) => {
+      const nextImages = prev.images.includes(clean)
+        ? prev.images
+        : [...prev.images, clean];
+      return {
+        ...prev,
+        image: nextImages[0],
+        images: nextImages,
+        useVideo: false,
+      };
+    });
+    setNewHeroUrl("");
+  };
+
+  const removeHeroImage = (src: string) => {
+    setHeroBg((prev) => {
+      const filtered = prev.images.filter((item) => item !== src);
+      const nextImages = filtered.length > 0 ? filtered : [DEFAULT_HERO_BG.image];
+      return {
+        ...prev,
+        image: nextImages[0],
+        images: nextImages,
+      };
+    });
+    setHeroPreviewIdx(0);
+  };
+
   const handleSaveHeroBg = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const payload: HeroBackgroundSettings = {
+    const payload = normalizeHeroBg({
       ...heroBg,
-      image: heroBg.image.trim() || DEFAULT_HERO_BG.image,
+      image: heroBg.images[0] || heroBg.image.trim() || DEFAULT_HERO_BG.image,
       position: `${heroPos.x}% ${heroPos.y}%`,
-    };
+    });
     setHeroBg(payload);
 
     if (dbMode === "supabase" && supabase) {
@@ -1376,6 +1437,7 @@ export function AdminDashboard() {
   const handleResetHeroBg = async () => {
     setHeroBg(DEFAULT_HERO_BG);
     setHeroPos({ x: 50, y: 50 });
+    setHeroPreviewIdx(0);
     setHeroUploadError("");
     setHeroUploadStatus("");
     if (dbMode === "supabase" && supabase) {
@@ -1629,39 +1691,81 @@ export function AdminDashboard() {
               </div>
 
               <form className="admin-hero-bg-grid" onSubmit={handleSaveHeroBg}>
-                <div className="admin-hero-preview-box">
-                  <div
-                    className="admin-hero-preview-bg"
-                    style={{
-                      backgroundImage: `url('${heroBg.image || DEFAULT_HERO_BG.image}')`,
-                      backgroundPosition: `${heroPos.x}% ${heroPos.y}%`,
-                    }}
-                  />
-                  <div
-                    className="admin-hero-preview-veil"
-                    style={{
-                      background: `rgba(16, 12, 10, ${heroBg.overlayOpacity})`,
-                    }}
-                  />
-                  <div className="admin-hero-preview-content">
-                    <img
-                      src="/images/logo.webp"
-                      alt="Sawah Interior"
-                      style={{ width: "160px", height: "auto", filter: "brightness(0) invert(1)" }}
+                <div className="admin-hero-preview-col">
+                  <div className="admin-hero-preview-box">
+                    {heroBg.images.map((src, idx) => {
+                      const active = idx === heroPreviewIdx % heroBg.images.length;
+                      return (
+                        <div
+                          key={`${src.slice(0, 24)}-${idx}`}
+                          className={`admin-hero-preview-bg hero-slide${active ? " is-active" : ""}`}
+                          data-transition={heroBg.transition}
+                          style={{
+                            backgroundImage: `url('${src}')`,
+                            backgroundPosition: `${heroPos.x}% ${heroPos.y}%`,
+                          }}
+                        />
+                      );
+                    })}
+                    <div
+                      className="admin-hero-preview-veil"
+                      style={{
+                        background: `rgba(16, 12, 10, ${heroBg.overlayOpacity})`,
+                      }}
                     />
-                    <p>CUSTOM LIGHTING &amp; FURNITURE. NATURAL MATERIALS.</p>
+                    <div className="admin-hero-preview-content">
+                      <img
+                        src="/images/logo.webp"
+                        alt="Sawah Interior"
+                        style={{ width: "160px", height: "auto", filter: "brightness(0) invert(1)" }}
+                      />
+                      <p>CUSTOM LIGHTING &amp; FURNITURE. NATURAL MATERIALS.</p>
+                    </div>
                   </div>
+
+                  {heroBg.images.length > 0 && (
+                    <div className="admin-thumb-grid">
+                      {heroBg.images.map((src, idx) => {
+                        const isActive = idx === heroPreviewIdx % heroBg.images.length;
+                        return (
+                          <div
+                            key={`${src.slice(0, 32)}-${idx}`}
+                            className={`admin-thumb-item${isActive ? " is-main" : ""}`}
+                            onClick={() => setHeroPreviewIdx(idx)}
+                            style={{ cursor: "pointer" }}
+                          >
+                            <img src={src} alt={`Hero ${idx + 1}`} />
+                            {heroBg.images.length > 1 && (
+                              <button
+                                type="button"
+                                className="admin-thumb-remove"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  removeHeroImage(src);
+                                }}
+                                aria-label={isEn ? "Remove background" : "Hapus background"}
+                              >
+                                &times;
+                              </button>
+                            )}
+                            <span className="admin-thumb-badge">#{idx + 1}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="admin-product-fields">
                   <div className="field">
                     <span>
                       {isEn
-                        ? "Upload Background Photo (Auto WebP · Max 1 MB after convert)"
-                        : "Upload Foto Background (Otomatis WebP · Maks 1 MB setelah convert)"}
+                        ? "Upload Background Photos (Multi-select · Auto WebP · Max 1 MB)"
+                        : "Upload Foto Background (Bisa Lebih Dari 1 · Otomatis WebP · Maks 1 MB)"}
                     </span>
                     <input
                       type="file"
+                      multiple
                       accept="image/png,image/jpeg,image/webp"
                       onChange={handleHeroBgUpload}
                       disabled={heroUploading}
@@ -1679,16 +1783,73 @@ export function AdminDashboard() {
                     )}
                   </div>
 
-                  <label className="field">
-                    <span>{isEn ? "Or Image URL / Path" : "Atau URL / Path Foto"}</span>
+                  <div className="admin-url-add">
                     <input
-                      value={heroBg.image}
-                      onChange={(e) =>
-                        setHeroBg((prev) => ({ ...prev, image: e.target.value }))
+                      value={newHeroUrl}
+                      onChange={(e) => setNewHeroUrl(e.target.value)}
+                      placeholder={
+                        isEn
+                          ? "Or paste image URL / path…"
+                          : "Atau tempel URL / path foto…"
                       }
-                      placeholder="/images/sawah-scenic.jpg"
+                      aria-label="Add hero image URL"
                     />
-                  </label>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={addHeroUrl}
+                    >
+                      {isEn ? "Add" : "Tambah"}
+                    </button>
+                  </div>
+
+                  <div className="admin-form-grid">
+                    <label className="field">
+                      <span>
+                        {isEn ? "Switch Animation" : "Animasi Perpindahan"}
+                      </span>
+                      <select
+                        value={heroBg.transition}
+                        onChange={(e) =>
+                          setHeroBg((prev) => ({
+                            ...prev,
+                            transition: e.target.value as HeroTransitionType,
+                          }))
+                        }
+                      >
+                        <option value="fade">
+                          {isEn ? "Fade (Smooth Crossfade)" : "Fade (Halus / Crossfade)"}
+                        </option>
+                        <option value="slide">
+                          {isEn ? "Slide (Horizontal)" : "Slide (Geser Samping)"}
+                        </option>
+                        <option value="zoom-fade">
+                          {isEn ? "Zoom Fade (Gentle Dissolve)" : "Zoom Fade (Halus + Sedikit Zoom)"}
+                        </option>
+                        <option value="none">
+                          {isEn ? "None (Instant Cut)" : "Tanpa Animasi (Langsung Ganti)"}
+                        </option>
+                      </select>
+                    </label>
+
+                    <label className="field">
+                      <span>
+                        {isEn ? "Switch Interval (seconds)" : "Durasi Ganti (detik)"}
+                      </span>
+                      <input
+                        type="number"
+                        min={2}
+                        max={30}
+                        value={heroBg.intervalSec}
+                        onChange={(e) =>
+                          setHeroBg((prev) => ({
+                            ...prev,
+                            intervalSec: Math.max(2, Number(e.target.value) || 5),
+                          }))
+                        }
+                      />
+                    </label>
+                  </div>
 
                   <div className="admin-form-grid">
                     <label className="field">
