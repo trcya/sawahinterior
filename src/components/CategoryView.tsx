@@ -11,7 +11,7 @@ interface CategoryViewProps {
 }
 
 export function CategoryView({ category, products }: CategoryViewProps) {
-  const { lang } = useLang();
+  const { lang, formatPrice } = useLang();
   const isEn = lang === "en";
 
   const [activeSub, setActiveSub] = useState("semua");
@@ -209,7 +209,11 @@ export function CategoryView({ category, products }: CategoryViewProps) {
                       </p>
                       <h4 className="card-title">{product.title}</h4>
                       <div className="card-foot">
-                        <span className="card-price">{product.price}</span>
+                        <span className="card-price">
+                          {product.sizes[1]
+                            ? formatPrice(product.sizes[1].priceValue)
+                            : product.price}
+                        </span>
                         <span className="link-btn">Detail</span>
                       </div>
                     </div>

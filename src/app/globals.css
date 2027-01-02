@@ -488,16 +488,16 @@ p {
 }
 
 .btn-whatsapp {
-  background: #25d366;
+  background: var(--accent);
   color: #ffffff;
-  border-color: #25d366;
+  border-color: var(--accent);
   gap: 0.55rem;
 }
 
 .btn-whatsapp:hover,
 .btn-whatsapp:focus-visible {
-  background: #1ea952;
-  border-color: #1ea952;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
   color: #ffffff;
 }
 

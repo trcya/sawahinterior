@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { formatRupiah, type Product } from "@/data/products";
+import { type Product } from "@/data/products";
 import { useLang } from "./LanguageProvider";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 
@@ -13,8 +13,9 @@ interface ProductDetailViewProps {
 }
 
 export function ProductDetailView({ product }: ProductDetailViewProps) {
-  const { lang } = useLang();
+  const { lang, formatPrice } = useLang();
   const isEn = lang === "en";
+  const isRu = lang === "ru";
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [sizeIndex, setSizeIndex] = useState(1); // Default: Medium
@@ -42,7 +43,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         `- Товар: ${product.title}`,
         `- Размер: ${activeSize.label} (${activeSize.dimensi})`,
         `- Количество: ${qty}`,
-        `- Примерная сумма: ${formatRupiah(totalPrice)}`,
+        `- Примерная сумма: ${formatPrice(totalPrice)}`,
         "",
         "Подскажите, пожалуйста, наличие и варианты на заказ. Спасибо!",
       ].join("\n");
@@ -57,7 +58,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         `- Product: ${product.title}`,
         `- Size: ${activeSize.label} (${activeSize.dimensi})`,
         `- Quantity: ${qty}`,
-        `- Estimated Total: ${formatRupiah(totalPrice)}`,
+        `- Estimated Total: ${formatPrice(totalPrice)}`,
         "",
         "Please let me know about availability and custom options. Thank you!",
       ].join("\n");
@@ -71,22 +72,20 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       `- Produk: ${product.title}`,
       `- Ukuran: ${activeSize.label} (${activeSize.dimensi})`,
       `- Jumlah: ${qty}`,
-      `- Estimasi Total: ${formatRupiah(totalPrice)}`,
+      `- Estimasi Total: ${formatPrice(totalPrice)}`,
       "",
       "Mohon informasi mengenai ketersediaan dan opsi custom. Terima kasih!",
     ].join("\n");
   };
 
-  const isRu = lang === "ru";
-
   const handleOrder = () => {
     const message = buildWhatsAppMessage();
     setAddedNote(
       isRu
-        ? `Открываем WhatsApp для ${qty}× ${product.title} (${activeSize.label}) — ${formatRupiah(totalPrice)}…`
+        ? `Открываем WhatsApp для ${qty}× ${product.title} (${activeSize.label}) — ${formatPrice(totalPrice)}…`
         : isEn
-          ? `Opening WhatsApp for ${qty}× ${product.title} (${activeSize.label}) — ${formatRupiah(totalPrice)}…`
-          : `Membuka WhatsApp untuk ${qty}× ${product.title} (${activeSize.label}) — ${formatRupiah(totalPrice)}…`
+          ? `Opening WhatsApp for ${qty}× ${product.title} (${activeSize.label}) — ${formatPrice(totalPrice)}…`
+          : `Membuka WhatsApp untuk ${qty}× ${product.title} (${activeSize.label}) — ${formatPrice(totalPrice)}…`
     );
     window.open(
       `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
@@ -155,7 +154,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         <div className="pdp-info">
           <div className="pdp-title-row">
             <h1>{product.title}</h1>
-            <p className="pdp-price">{formatRupiah(activeSize.priceValue)}</p>
+            <p className="pdp-price">{formatPrice(activeSize.priceValue)}</p>
           </div>
 
           <div className="pdp-sub-row">
