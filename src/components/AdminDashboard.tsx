@@ -951,7 +951,15 @@ export function AdminDashboard() {
       }
 
       if (!catRes.error && catRes.data && catRes.data.length > 0) {
-        setCategories(catRes.data as CategoryInfo[]);
+        const dbCats = catRes.data as CategoryInfo[];
+        const dbMap = new Map(dbCats.map((c) => [c.key, c]));
+        const mergedCats = CATEGORY_CARDS.map((def) => dbMap.get(def.key) || def);
+        for (const extra of dbCats) {
+          if (!CATEGORY_CARDS.some((d) => d.key === extra.key)) {
+            mergedCats.push(extra);
+          }
+        }
+        setCategories(mergedCats);
       }
 
       if (!heroRes.error && heroRes.data?.value) {
