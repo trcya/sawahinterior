@@ -4,6 +4,7 @@ export interface HeroBackgroundSettings {
   image: string;
   images: string[];
   position: string;
+  positions?: string[];
   useVideo: boolean;
   overlayOpacity: number;
   transition: HeroTransitionType;
@@ -31,10 +32,15 @@ export function normalizeHeroBg(
     rawList.length > 0
       ? rawList
       : [base.image || DEFAULT_HERO_BG.image];
+  const fallbackPos = base.position || "50% 50%";
+  const positions = images.map(
+    (_, idx) => (Array.isArray(raw?.positions) && raw.positions[idx]) || fallbackPos
+  );
   return {
     ...base,
     image: images[0],
     images,
+    positions,
     transition: base.transition || "fade",
     intervalSec: Math.max(2, Number(base.intervalSec) || 5),
   };

@@ -376,7 +376,9 @@ export function AdminDashboard() {
   const [cropState, setCropState] = useState<{
     open: boolean;
     src: string;
-    target: "category" | "product" | "tile";
+    target: "category" | "product" | "tile" | "hero";
+    aspect?: number;
+    heroIdx?: number;
   }>({ open: false, src: "", target: "category" });
 
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -404,8 +406,13 @@ export function AdminDashboard() {
   const [heroPreviewIdx, setHeroPreviewIdx] = useState(0);
   const [newHeroUrl, setNewHeroUrl] = useState("");
 
-  const openCropper = (src: string, target: "category" | "product" | "tile") => {
-    setCropState({ open: true, src, target });
+  const openCropper = (
+    src: string,
+    target: "category" | "product" | "tile" | "hero",
+    aspect = 1,
+    heroIdx?: number
+  ) => {
+    setCropState({ open: true, src, target, aspect, heroIdx });
   };
 
   const getCategoryKeyFromTile = (tile: CollectionTile): CategorySlug => {
@@ -569,6 +576,7 @@ export function AdminDashboard() {
 
   const handleCropApply = async (blob: Blob, dataUrl: string) => {
     const target = cropState.target;
+    const heroIdx = cropState.heroIdx ?? 0;
     setCropState((prev) => ({ ...prev, open: false }));
     const kb = Math.round(blob.size / 1024);
 
@@ -603,6 +611,25 @@ export function AdminDashboard() {
         isEn
           ? `Cropped as WebP (${kb} KB). Click Save.`
           : `Berhasil dipotong (${kb} KB). Klik Simpan.`
+      );
+    } else if (target === "hero") {
+      setHeroBg((prev) => {
+        const nextImages = prev.images.map((img, i) => (i === heroIdx ? finalUrl : img));
+        const nextPositions = (prev.positions || prev.images.map(() => prev.position || "50% 50%")).map(
+          (pos, i) => (i === heroIdx ? "50% 50%" : pos)
+        );
+        return {
+          ...prev,
+          image: nextImages[0] || prev.image,
+          images: nextImages,
+          positions: nextPositions,
+        };
+      });
+      setHeroPos({ x: 50, y: 50 });
+      showToast(
+        isEn
+          ? `Hero photo #${heroIdx + 1} cropped (${kb} KB). Click Save Background.`
+          : `Foto background #${heroIdx + 1} dipotong (${kb} KB). Klik Simpan Background.`
       );
     } else {
       addGalleryImage(finalUrl);
@@ -2326,6 +2353,10 @@ export function AdminDashboard() {
                   <div className="admin-hero-preview-box">
                     {heroBg.images.map((src, idx) => {
                       const active = idx === heroPreviewIdx % heroBg.images.length;
+                      const slidePos =
+                        active
+                          ? `${heroPos.x}% ${heroPos.y}%`
+                          : heroBg.positions?.[idx] || heroBg.position || "50% 50%";
                       return (
                         <div
                           key={`${src.slice(0, 24)}-${idx}`}
@@ -2333,7 +2364,7 @@ export function AdminDashboard() {
                           data-transition={heroBg.transition}
                           style={{
                             backgroundImage: `url('${src}')`,
-                            backgroundPosition: `${heroPos.x}% ${heroPos.y}%`,
+                            backgroundPosition: slidePos,
                           }}
                         />
                       );
@@ -2362,7 +2393,10 @@ export function AdminDashboard() {
                           <div
                             key={`${src.slice(0, 32)}-${idx}`}
                             className={`admin-thumb-item${isActive ? " is-main" : ""}`}
-                            onClick={() => setHeroPreviewIdx(idx)}
+                            onClick={() => {
+                              setHeroPreviewIdx(idx);
+                              setHeroPos(parsePos(heroBg.positions?.[idx] || heroBg.position));
+                            }}
                             style={{ cursor: "pointer" }}
                           >
                             <img src={src} alt={`Hero ${idx + 1}`} />
@@ -2383,6 +2417,24 @@ export function AdminDashboard() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {heroBg.images.length > 0 && (
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => {
+                          const idx = heroPreviewIdx % heroBg.images.length;
+                          const src = heroBg.images[idx];
+                          if (src) openCropper(src, "hero", 16 / 9, idx);
+                        }}
+                      >
+                        {isEn
+                          ? `Crop / Adjust Photo #${(heroPreviewIdx % heroBg.images.length) + 1}`
+                          : `Potong / Atur Foto #${(heroPreviewIdx % heroBg.images.length) + 1}`}
+                      </button>
                     </div>
                   )}
                 </div>
@@ -2492,9 +2544,18 @@ export function AdminDashboard() {
                         min={0}
                         max={100}
                         value={heroPos.x}
-                        onChange={(e) =>
-                          setHeroPos((prev) => ({ ...prev, x: Number(e.target.value) }))
-                        }
+                        onChange={(e) => {
+                          const nextX = Number(e.target.value);
+                          setHeroPos((prev) => ({ ...prev, x: nextX }));
+                          const idx = heroPreviewIdx % Math.max(1, heroBg.images.length);
+                          setHeroBg((prev) => {
+                            const nextPos = prev.images.map(
+                              (_, i) => prev.positions?.[i] || prev.position || "50% 50%"
+                            );
+                            nextPos[idx] = `${nextX}% ${heroPos.y}%`;
+                            return { ...prev, positions: nextPos };
+                          });
+                        }}
                       />
                     </label>
 
@@ -2507,9 +2568,18 @@ export function AdminDashboard() {
                         min={0}
                         max={100}
                         value={heroPos.y}
-                        onChange={(e) =>
-                          setHeroPos((prev) => ({ ...prev, y: Number(e.target.value) }))
-                        }
+                        onChange={(e) => {
+                          const nextY = Number(e.target.value);
+                          setHeroPos((prev) => ({ ...prev, y: nextY }));
+                          const idx = heroPreviewIdx % Math.max(1, heroBg.images.length);
+                          setHeroBg((prev) => {
+                            const nextPos = prev.images.map(
+                              (_, i) => prev.positions?.[i] || prev.position || "50% 50%"
+                            );
+                            nextPos[idx] = `${heroPos.x}% ${nextY}%`;
+                            return { ...prev, positions: nextPos };
+                          });
+                        }}
                       />
                     </label>
                   </div>
@@ -4258,7 +4328,7 @@ export function AdminDashboard() {
       <ImageCropModal
         src={cropState.src}
         open={cropState.open}
-        aspect={1}
+        aspect={cropState.aspect ?? 1}
         isEn={isEn}
         onCancel={() => setCropState((prev) => ({ ...prev, open: false }))}
         onApply={handleCropApply}

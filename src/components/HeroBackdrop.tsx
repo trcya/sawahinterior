@@ -74,6 +74,7 @@ export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
       {slides.map((src, idx) => {
         const isActive = idx === safeIndex;
         const canOptimize = src.startsWith("/") || src.startsWith("https://");
+        const slidePos = heroBg.positions?.[idx] || heroBg.position || "50% 50%";
         return (
           <div
             key={`${src.slice(0, 32)}-${idx}`}
@@ -90,14 +91,14 @@ export function HeroBackdrop({ initialHeroBg }: HeroBackdropProps) {
                 quality={75}
                 priority={idx === 0}
                 className="hero-scenic-img"
-                style={{ objectPosition: heroBg.position || "50% 50%" }}
+                style={{ objectPosition: slidePos }}
               />
             ) : (
               <img
                 src={src}
                 alt=""
                 className="hero-scenic-img"
-                style={{ objectPosition: heroBg.position || "50% 50%" }}
+                style={{ objectPosition: slidePos }}
                 fetchPriority={idx === 0 ? "high" : "low"}
                 loading={idx === 0 ? "eager" : "lazy"}
                 decoding="async"
