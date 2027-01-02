@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatRupiah, type Product } from "@/data/products";
 
 interface InvoiceItem {
@@ -95,6 +95,8 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
   const [accountName, setAccountName] = useState("SAWAH INTERIOR");
   const [showDelivery, setShowDelivery] = useState(true);
   const [deliveryFee, setDeliveryFee] = useState("100000");
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
 
   // Notes
   const [notes, setNotes] = useState(
@@ -220,14 +222,59 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
   const delivery = showDelivery ? Math.max(0, Number(deliveryFee) || 0) : 0;
   const grandTotal = subtotal + delivery;
 
-  const handlePrint = () => {
-    const prevTitle = document.title;
-    const safeNo = (invoiceNo || "Sawah-Interior").replace(/[^a-zA-Z0-9_-]+/g, "-");
-    document.title = `Invoice-${safeNo}`;
-    window.print();
-    window.setTimeout(() => {
-      document.title = prevTitle;
-    }, 500);
+  const handleDownloadPdf = async () => {
+    const el = sheetRef.current;
+    if (!el || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
+
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        ignoreElements: (node) =>
+          node instanceof HTMLElement && node.classList.contains("no-print"),
+        onclone: (clonedDoc) => {
+          clonedDoc.documentElement.setAttribute("data-theme", "light");
+          const clonedSheet = clonedDoc.getElementById("invoice-sheet");
+          if (clonedSheet) {
+            clonedSheet.style.background = "#ffffff";
+            clonedSheet.style.color = "#1f1813";
+            clonedSheet.style.border = "none";
+            clonedSheet.style.boxShadow = "none";
+            clonedSheet.querySelectorAll<HTMLElement>(".print-only").forEach((p) => {
+              p.style.display = "inline";
+            });
+          }
+        },
+      });
+
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 8;
+      const maxW = pageWidth - margin * 2;
+      const imgH = (canvas.height * maxW) / canvas.width;
+
+      if (imgH <= pageHeight - margin * 2) {
+        pdf.addImage(imgData, "PNG", margin, margin, maxW, imgH, undefined, "FAST");
+      } else {
+        const ratio = (pageHeight - margin * 2) / imgH;
+        const scaledW = maxW * ratio;
+        const xOffset = (pageWidth - scaledW) / 2;
+        pdf.addImage(imgData, "PNG", xOffset, margin, scaledW, pageHeight - margin * 2, undefined, "FAST");
+      }
+
+      const safeNo = (invoiceNo || "Sawah-Interior").replace(/[^a-zA-Z0-9_-]+/g, "-");
+      pdf.save(`Invoice-${safeNo}.pdf`);
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handleSendWhatsApp = () => {
@@ -288,9 +335,14 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={handlePrint}
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
               >
-                {isEn ? "Download PDF" : "Download PDF"}
+                {downloadingPdf
+                  ? isEn
+                    ? "Generating PDF…"
+                    : "Membuat PDF…"
+                  : "Download PDF"}
               </button>
             </div>
           </div>
@@ -533,7 +585,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
       </div>
 
       {/* RIGHT: PRINT-READY A4 INVOICE SHEET */}
-      <article className="inv-sheet" id="invoice-sheet">
+      <article ref={sheetRef} className="inv-sheet" id="invoice-sheet">
         <header className="inv-sheet-head">
           <div className="inv-logo-block">
             <img

@@ -338,7 +338,9 @@ export function AdminDashboard() {
 
   const [tab, setTab] = useState<Tab>("overview");
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
-  const [categories, setCategories] = useState<CategoryInfo[]>(CATEGORY_CARDS);
+  const [categories, setCategories] = useState<CategoryInfo[]>(() =>
+    CATEGORY_CARDS.filter((c) => c.key !== "lemari")
+  );
   const [projectsList, setProjectsList] = useState<ProjectItem[]>(DEFAULT_PROJECTS);
   const [tiles, setTiles] = useState<CollectionTile[]>(DEFAULT_COLLECTION_TILES);
   const [editingTile, setEditingTile] = useState<CollectionTile | null>(null);
@@ -953,9 +955,11 @@ export function AdminDashboard() {
       if (!catRes.error && catRes.data && catRes.data.length > 0) {
         const dbCats = catRes.data as CategoryInfo[];
         const dbMap = new Map(dbCats.map((c) => [c.key, c]));
-        const mergedCats = CATEGORY_CARDS.map((def) => dbMap.get(def.key) || def);
+        const mergedCats = CATEGORY_CARDS.filter((c) => c.key !== "lemari").map(
+          (def) => dbMap.get(def.key) || def
+        );
         for (const extra of dbCats) {
-          if (!CATEGORY_CARDS.some((d) => d.key === extra.key)) {
+          if (extra.key !== "lemari" && !CATEGORY_CARDS.some((d) => d.key === extra.key)) {
             mergedCats.push(extra);
           }
         }
@@ -2030,13 +2034,68 @@ export function AdminDashboard() {
         <nav className="admin-nav" aria-label="Admin navigation">
           {(
             [
-              { id: "overview", label: isEn ? "Dashboard" : "Ringkasan" },
-              { id: "products", label: isEn ? "Products" : "Produk" },
-              { id: "categories", label: isEn ? "Categories" : "Kategori" },
-              { id: "projects", label: "Our Project" },
-              { id: "inquiries", label: isEn ? "Inquiries" : "Pesanan WA" },
-              { id: "invoice", label: isEn ? "Invoice / Receipt" : "Buat Invoice" },
-            ] as { id: Tab; label: string }[]
+              {
+                id: "overview",
+                label: isEn ? "Dashboard" : "Ringkasan",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                ),
+              },
+              {
+                id: "products",
+                label: isEn ? "Products" : "Produk",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                    <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                  </svg>
+                ),
+              },
+              {
+                id: "categories",
+                label: isEn ? "Categories" : "Kategori",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
+                ),
+              },
+              {
+                id: "projects",
+                label: "Our Project",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                ),
+              },
+              {
+                id: "inquiries",
+                label: isEn ? "Inquiries" : "Pesanan WA",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                ),
+              },
+              {
+                id: "invoice",
+                label: isEn ? "Invoice / Receipt" : "Buat Invoice",
+                icon: (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+                  </svg>
+                ),
+              },
+            ] as { id: Tab; label: string; icon: React.ReactNode }[]
           ).map((item) => (
             <button
               key={item.id}
@@ -2044,7 +2103,10 @@ export function AdminDashboard() {
               className={`admin-nav-btn${tab === item.id ? " is-active" : ""}`}
               onClick={() => setTab(item.id)}
             >
-              <span>{item.label}</span>
+              <span className="admin-nav-label">
+                {item.icon}
+                <span>{item.label}</span>
+              </span>
               {item.id === "inquiries" && openInquiries > 0 && (
                 <span className="admin-count-pill">{openInquiries}</span>
               )}
