@@ -122,7 +122,7 @@ export function SiteHeader() {
 
           <Link href="/custom">{t.moreCustom}</Link>
           <Link href="/about">{t.about}</Link>
-          <Link href="/#kontak">{t.contact}</Link>
+          <Link href="/contact">{t.contact}</Link>
         </nav>
 
         <div className="header-actions">

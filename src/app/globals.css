@@ -4,35 +4,35 @@
    ========================================================================== */
 
 :root {
-  /* Light mode: crisp white with rich maroon red accents */
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-alt: #f9f4f4;
-  --ink: #241416;
-  --ink-muted: #664f52;
-  --accent: #7a1c24;
-  --accent-hover: #571117;
-  --border: #e8dada;
-  --border-strong: #c9aeaf;
-  --shadow: 0 10px 28px rgba(42, 14, 18, 0.08);
+  /* Light mode: unified warm cream-white with a subtle 2% tonal step */
+  --bg: #faf6ee;
+  --surface: #faf6ee;
+  --surface-alt: #f3ecdf;
+  --ink: #241214;
+  --ink-muted: #664c4f;
+  --accent: #790d16;
+  --accent-hover: #58080f;
+  --border: #e5d3af;
+  --border-strong: #cbb68f;
+  --shadow: 0 10px 28px rgba(121, 13, 22, 0.08);
   --photo-filter: none;
   --radius: 2px;
   --container: 1140px;
 }
 
 [data-theme="dark"] {
-  /* Dark mode: deep maroon with warm ivory ink */
-  --bg: #18080b;
-  --surface: #220c10;
-  --surface-alt: #2c1015;
-  --ink: #faf1f2;
-  --ink-muted: #cfb7b9;
-  --accent: #d96b75;
-  --accent-hover: #ea8891;
-  --border: #441c22;
-  --border-strong: #6d2d36;
+  /* Dark mode: aged sepia walnut & warm cream ink */
+  --bg: #15110d;
+  --surface: #1f1913;
+  --surface-alt: #282018;
+  --ink: #f0e6d2;
+  --ink-muted: #bbae99;
+  --accent: #d3b48c;
+  --accent-hover: #e7cda9;
+  --border: #3d3226;
+  --border-strong: #6b5843;
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --photo-filter: brightness(0.95) contrast(1.02);
+  --photo-filter: sepia(0.18) brightness(0.92) contrast(1.02);
 }
 
 *,
@@ -680,7 +680,13 @@ p {
 }
 
 .section-tinted {
-  background: var(--surface-alt);
+  background: linear-gradient(
+    to bottom,
+    var(--bg) 0%,
+    var(--surface-alt) 56px,
+    var(--surface-alt) calc(100% - 56px),
+    var(--bg) 100%
+  );
 }
 
 .section-archival {
@@ -3783,6 +3789,20 @@ p {
   .admin-tile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.contact-map {
+  margin-top: 1.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+.contact-map iframe {
+  display: block;
+  width: 100%;
+  height: 240px;
+  border: 0;
 }
 
 /* ==========================================================================

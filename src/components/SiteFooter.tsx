@@ -61,12 +61,12 @@ export function SiteFooter() {
       logoSrc="/images/logo.webp"
       cut={0.04}
       company="Sawah Interior · Bali"
-      background="#1a0609"
-      ink="#faf1f2"
-      muted="#cfb7b9"
-      accent="#c94b59"
-      wordTop="#7a1b24"
-      wordFoot="#26080c"
+      background="#4a070d"
+      ink="#f5efe1"
+      muted="#f5efe1"
+      accent="#e5d3af"
+      wordTop="#790d16"
+      wordFoot="#2a0306"
       socials={[
         {
           label: "WhatsApp",
@@ -121,7 +121,7 @@ export function SiteFooter() {
             { label: "More Custom", href: "/custom" },
             { label: "About Us", href: "/about" },
             { label: "Our Project", href: "/project" },
-            { label: "Contact", href: "/#kontak" },
+            { label: "Contact", href: "/contact" },
           ],
         },
       ]}
