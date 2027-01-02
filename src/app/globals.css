@@ -3764,6 +3764,53 @@ p {
   }
 }
 
+/* Reduce heavy animations & blur on mobile / low-spec devices */
+@media (max-width: 760px) {
+  .film-grain {
+    display: none;
+  }
+
+  .site-header {
+    backdrop-filter: none;
+  }
+
+  .hero-scenic-fallback {
+    animation: none;
+  }
+
+  .sr-reveal {
+    transition-duration: 0.35s;
+    transition-delay: 0ms !important;
+  }
+}
+
+[data-low-spec="true"] .film-grain {
+  display: none;
+}
+
+[data-low-spec="true"] .site-header {
+  backdrop-filter: none;
+}
+
+[data-low-spec="true"] .hero-scenic-fallback,
+[data-low-spec="true"] .page-transition,
+[data-low-spec="true"] .card-media,
+[data-low-spec="true"] .category-media,
+[data-low-spec="true"] .collection-tile,
+[data-low-spec="true"] .pdp-main-media,
+[data-low-spec="true"] .project-media,
+[data-low-spec="true"] .home-project-tile,
+[data-low-spec="true"] .skeleton-box {
+  animation: none !important;
+}
+
+[data-low-spec="true"] .sr-reveal,
+[data-low-spec="true"] .sr-reveal[data-in="false"] {
+  transition: none !important;
+  opacity: 1 !important;
+  translate: none !important;
+}
+
 /* Admin 8-card landing collection editor */
 .admin-tile-grid {
   display: grid;

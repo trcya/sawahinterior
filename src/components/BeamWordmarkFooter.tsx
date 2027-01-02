@@ -418,10 +418,18 @@ export default function BeamWordmarkFooter({
   const [reduced, setReduced] = React.useState(false);
   React.useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onMq = () => setReduced(mq.matches);
-    onMq();
-    mq.addEventListener("change", onMq);
-    return () => mq.removeEventListener("change", onMq);
+    const mqMobile = window.matchMedia("(max-width: 760px)");
+    const check = () => {
+      const lowSpec = document.documentElement.dataset.lowSpec === "true";
+      setReduced(mq.matches || lowSpec || mqMobile.matches);
+    };
+    check();
+    mq.addEventListener("change", check);
+    mqMobile.addEventListener("change", check);
+    return () => {
+      mq.removeEventListener("change", check);
+      mqMobile.removeEventListener("change", check);
+    };
   }, []);
 
   React.useEffect(() => {

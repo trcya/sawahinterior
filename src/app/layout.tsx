@@ -35,6 +35,13 @@ const themeInitScript = `
     const saved = localStorage.getItem("sawah-theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     document.documentElement.dataset.theme = saved || (prefersDark ? "dark" : "light");
+
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+    if (cores <= 4 || mem <= 4 || saveData) {
+      document.documentElement.dataset.lowSpec = "true";
+    }
   } catch {}
 })();
 `;
