@@ -34,8 +34,6 @@ create policy "Public can read projects"
 drop policy if exists "Authenticated manage projects" on public.projects;
 create policy "Authenticated manage projects"
   on public.projects for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
   using (
     auth.role() = 'authenticated'
     and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'
