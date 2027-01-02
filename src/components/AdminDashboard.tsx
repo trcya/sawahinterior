@@ -2896,19 +2896,7 @@ export function AdminDashboard() {
                   <div className="admin-addons-list">
                     {form.colors.map((color, idx) => (
                       <div key={color.id} className="admin-color-card">
-                        <div className="admin-color-row">
-                          <label className="field">
-                            <span>{isEn ? "Swatch" : "Warna"}</span>
-                            <input
-                              type="color"
-                              value={color.hex}
-                              onChange={(e) =>
-                                updateColorRow(color.id, { hex: e.target.value })
-                              }
-                              className="admin-color-picker"
-                              aria-label={`Color ${idx + 1}`}
-                            />
-                          </label>
+                        <div className="admin-color-row admin-color-row-text">
                           <label className="field">
                             <span>
                               {isEn ? `Color Name #${idx + 1}` : `Nama Warna #${idx + 1}`}
@@ -2919,7 +2907,7 @@ export function AdminDashboard() {
                                 updateColorRow(color.id, { name: e.target.value })
                               }
                               placeholder={
-                                isEn ? "e.g. Natural Teak" : "Contoh: Natural Teak"
+                                isEn ? "e.g. Natural Teak / Black" : "Contoh: Natural Teak / Black"
                               }
                             />
                           </label>
@@ -2942,12 +2930,16 @@ export function AdminDashboard() {
                                 type="button"
                                 className="admin-color-clear"
                                 onClick={() => updateColorRow(color.id, { image: "" })}
-                                title={isEn ? "Clear photo" : "Hapus foto warna"}
+                                title={isEn ? "Use default main photo" : "Gunakan foto utama default"}
                               >
                                 &times;
                               </button>
                             </div>
-                          ) : null}
+                          ) : (
+                            <span className="admin-color-default-tag">
+                              {isEn ? "Default: Main Photo" : "Default: Foto Utama"}
+                            </span>
+                          )}
                           <label className="btn btn-ghost admin-color-upload-btn">
                             <span>
                               {color.image
@@ -3263,14 +3255,9 @@ export function AdminDashboard() {
                                   className={`admin-preview-color-chip${idx === previewColorIdx ? " is-active" : ""}`}
                                   onClick={() => {
                                     setPreviewColorIdx(idx);
-                                    setPreviewUseColorPhoto(true);
+                                    setPreviewUseColorPhoto(Boolean(color.image));
                                   }}
                                 >
-                                  <span
-                                    className="pdp-color-swatch"
-                                    style={{ backgroundColor: color.hex }}
-                                    aria-hidden="true"
-                                  />
                                   <span>{color.name}</span>
                                 </button>
                               ))}

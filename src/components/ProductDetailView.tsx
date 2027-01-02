@@ -293,16 +293,16 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                       className={`pdp-color-btn${isActive ? " is-active" : ""}`}
                       onClick={() => {
                         setSelectedColorIndex(idx);
-                        setUseColorPhoto(true);
+                        if (color.image) {
+                          setUseColorPhoto(true);
+                        } else {
+                          setUseColorPhoto(false);
+                          setSelectedImage(0);
+                        }
                         setAddedNote("");
                       }}
                       aria-pressed={isActive}
                     >
-                      <span
-                        className="pdp-color-swatch"
-                        style={{ backgroundColor: color.hex }}
-                        aria-hidden="true"
-                      />
                       <span>{color.name}</span>
                     </button>
                   );

@@ -3016,6 +3016,19 @@ p {
   align-items: end;
 }
 
+.admin-color-row.admin-color-row-text {
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+
+.admin-color-default-tag {
+  font-size: 0.72rem;
+  color: var(--muted);
+  padding: 0.25rem 0.5rem;
+  background: var(--surface, rgba(0, 0, 0, 0.03));
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
 .admin-color-media-row {
   display: flex;
   align-items: center;
