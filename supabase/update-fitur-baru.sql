@@ -60,8 +60,6 @@ create policy "Public can read site_settings"
 drop policy if exists "Authenticated manage site_settings" on public.site_settings;
 create policy "Authenticated manage site_settings"
   on public.site_settings for all
-  using (auth.role() = 'authenticated')
-  with check (auth.role() = 'authenticated');
   using (
     auth.role() = 'authenticated'
     and lower(coalesce(auth.jwt() ->> 'email', '')) = 'sawahinterior01@gmail.com'

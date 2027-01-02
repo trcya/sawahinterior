@@ -93,6 +93,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
   const [bankName, setBankName] = useState("Bank BCA");
   const [accountNumber, setAccountNumber] = useState("123 456 7890");
   const [accountName, setAccountName] = useState("SAWAH INTERIOR");
+  const [showDelivery, setShowDelivery] = useState(true);
   const [deliveryFee, setDeliveryFee] = useState("100000");
 
   // Notes
@@ -216,7 +217,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
   };
 
   const subtotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
-  const delivery = Math.max(0, Number(deliveryFee) || 0);
+  const delivery = showDelivery ? Math.max(0, Number(deliveryFee) || 0) : 0;
   const grandTotal = subtotal + delivery;
 
   const handlePrint = () => window.print();
@@ -244,7 +245,7 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
       ),
       ``,
       `Subtotal: ${formatRupiah(subtotal)}`,
-      `Delivery: ${formatRupiah(delivery)}`,
+      ...(showDelivery ? [`Delivery: ${formatRupiah(delivery)}`] : []),
       `*TOTAL: ${formatRupiah(grandTotal)}*`,
       ``,
       `Pembayaran: ${bankName} — ${accountNumber} a/n ${accountName}`,
@@ -294,14 +295,26 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
                 onChange={(e) => setInvoiceNo(e.target.value)}
               />
             </label>
-            <label className="field">
-              <span>{isEn ? "Delivery (Rp)" : "Ongkir / Delivery (Rp)"}</span>
+            <div className="field">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                <span>{isEn ? "Delivery (Rp)" : "Ongkir / Delivery (Rp)"}</span>
+                <label className="admin-checkbox-row" style={{ fontSize: "0.74rem", textTransform: "none", letterSpacing: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={showDelivery}
+                    onChange={(e) => setShowDelivery(e.target.checked)}
+                  />
+                  <span>{showDelivery ? (isEn ? "On" : "Aktif") : (isEn ? "Off" : "Mati")}</span>
+                </label>
+              </div>
               <input
                 type="number"
                 value={deliveryFee}
+                disabled={!showDelivery}
                 onChange={(e) => setDeliveryFee(e.target.value)}
+                style={!showDelivery ? { opacity: 0.5 } : undefined}
               />
-            </label>
+            </div>
             <label className="field">
               <span>Invoice Date</span>
               <input
@@ -668,10 +681,12 @@ export function InvoiceBuilder({ products, isEn }: InvoiceBuilderProps) {
               <span>Subtotal</span>
               <span>{formatRupiah(subtotal)}</span>
             </div>
-            <div className="inv-total-row">
-              <span>Delivery</span>
-              <span>{formatRupiah(delivery)}</span>
-            </div>
+            {showDelivery && (
+              <div className="inv-total-row">
+                <span>Delivery</span>
+                <span>{formatRupiah(delivery)}</span>
+              </div>
+            )}
             <div className="inv-grand-row">
               <strong>TOTAL</strong>
               <strong>{formatRupiah(grandTotal)}</strong>
