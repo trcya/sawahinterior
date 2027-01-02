@@ -11,6 +11,31 @@ alter table public.products
   add column if not exists option_groups jsonb not null default '[]'::jsonb,
   add column if not exists finishing text;
 
+-- 1b. Pastikan tabel categories ada & terisi kategori aktif (jika belum ada)
+create table if not exists public.categories (
+  key text primary key,
+  roman text not null default 'V',
+  label text not null,
+  subtitle text not null default '',
+  description text not null default '',
+  image text not null default '/images/decor.jpg',
+  image_position text not null default '50% 50%',
+  alt text not null default '',
+  subcategories jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.categories enable row level security;
+
+insert into public.categories (key, roman, label, subtitle, description, image, image_position, alt, subcategories)
+values
+  ('kursi', 'I', 'Kursi', 'Kursi santai & sofa linen', 'Koleksi kursi santai kayu, anyaman rotan, dan sofa berlapis kain linen krem.', '/images/chair.jpg', '50% 50%', 'Kategori Kursi', '[{"key":"semua","label":"Semua Kursi"},{"key":"kursi-santai","label":"Kursi Santai"},{"key":"sofa","label":"Sofa Linen"}]'::jsonb),
+  ('meja', 'II', 'Meja', 'Meja makan & meja kopi jati', 'Meja makan keluarga dan meja kopi bundar dari kayu pilihan.', '/images/table.jpg', '50% 50%', 'Kategori Meja', '[{"key":"semua","label":"Semua Meja"},{"key":"meja-makan","label":"Meja Makan"},{"key":"meja-kopi","label":"Meja Kopi"}]'::jsonb),
+  ('lampu', 'III', 'Lampu', 'Lampu lantai, meja, gantung & dinding', 'Lampu hias bernuansa hangat dari rotan, kain, dan benang.', '/images/decor.jpg', '50% 50%', 'Kategori Lampu', '[{"key":"semua","label":"Semua Lampu"},{"key":"lampu-lantai","label":"Lampu Lantai"},{"key":"lampu-meja","label":"Lampu Meja"},{"key":"lampu-gantung","label":"Lampu Gantung"},{"key":"lampu-dinding","label":"Lampu Dinding"}]'::jsonb),
+  ('mirror', 'IV', 'Mirror', 'Cermin rotan & kayu', 'Cermin hias bingkai rotan dan kayu jati untuk ruang tamu atau kamar.', '/images/cabinet.jpg', '50% 50%', 'Kategori Mirror', '[{"key":"semua","label":"Semua Mirror"},{"key":"cermin","label":"Cermin"}]'::jsonb),
+  ('wall-decor', 'V', 'Wall Decor', 'Hiasan dinding alami', 'Dekorasi dinding anyaman rotan dan kerajinan tangan khas Bali.', '/images/hero.jpg', '50% 50%', 'Kategori Wall Decor', '[{"key":"semua","label":"Semua Wall Decor"},{"key":"hiasan-dinding","label":"Hiasan Dinding"}]'::jsonb)
+on conflict (key) do nothing;
+
 -- 2. Buat tabel projects untuk menu Our Project (jika belum ada)
 create table if not exists public.projects (
   id text primary key,
